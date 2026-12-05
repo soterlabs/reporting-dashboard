@@ -1,3 +1,4 @@
+import {validateEntityReport,entityPrime} from "./entity-report.ts";
 import {
   rollupPolicies,
   rwaPolicies,
@@ -31,6 +32,7 @@ export const sparkAmmIds = [
 ];
 
 export interface Metric {
+  applicability?: "not_applicable";
   value: string | null;
   known_value: string | null;
   status: "available" | "unavailable" | "partial" | "future";
@@ -64,6 +66,7 @@ export interface Metric {
   };
 }
 export interface FinancialStatement {
+  entity_reporting?: boolean;
   shared_expense_error?: string;
   shared_expense_input?: {revision_id:string; snapshot:import("./spark-expenses.ts").ExpenseSnapshot};
   schema_version: "3.0";
@@ -515,6 +518,7 @@ export function validateStatement(
   year: number,
   selection?: string,
 ): FinancialStatement {
+  if(entityPrime(prime)&&(value as {entity_reporting?:boolean})?.entity_reporting)return validateEntityReport(value,prime,year,"income",selection) as FinancialStatement;
   const v = value as FinancialStatement;
   requireValue(
     v &&
@@ -1104,6 +1108,9 @@ export function metricExplanation(
 
 // Presentation only: preserve the API's coverage/recognition metadata while
 // showing its signed available sum, including genuine zeroes and losses.
+export function metricExportValue(item?: Metric | null): string {
+  return item?.applicability === "not_applicable" ? "—" : metricAmount(item) ?? "TBD";
+}
 export function metricAmount(item?: Metric | null): string | null {
   if (!item || item.status === "future") return null;
   return item.value ?? (item.status === "partial" ? item.known_value : null);

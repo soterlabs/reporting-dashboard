@@ -13,7 +13,7 @@ export type NumberTone =
   | "missing"
   | "future";
 export type Evidence = Partial<
-  Pick<Metric, "status" | "recognition" | "quality" | "basis">
+  Pick<Metric, "status" | "recognition" | "quality" | "basis" | "applicability">
 >;
 export interface ConfidenceContext {
   future?: boolean;

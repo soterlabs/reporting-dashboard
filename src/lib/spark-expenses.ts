@@ -99,6 +99,7 @@ function fallback(year: number, calendar: Month[], asOf?: string,prime:Prime="sp
 
 export function withPrimeExpenses(prime: Prime, year: number, input: FinancialStatement | null | undefined,
   calendar: Month[] = yearMonths(year), revision?:string, asOf?: string, totalsThrough?: string): FinancialStatement | null | undefined {
+  if (input?.entity_reporting) return input;
   if (!["spark","grove"].includes(prime) || year !== 2026) {
     if (revision !== undefined) throw new Error("Expense snapshot is unavailable for this prime/year");
     return input;

@@ -1,4 +1,5 @@
 "use client";
+import {name} from "@/lib/reporting";
 import {useState,type CSSProperties} from "react";
 import {ChevronDown,ChevronRight} from "lucide-react";
 import {balanceSheetRows} from "@/lib/balance-sheet";
@@ -21,8 +22,8 @@ export function BalanceSheetStatement({report,months,retained=false,message}:{re
   const p=month?report?.periods.find(p=>p.key===month):report?.periods.filter(p=>p.state!=="future").at(-1);
   return <FinancialNumber value={metricAmount(c)} evidence={c} future={p?.state==="future"} uncertainReason={retained?"Retained balance sheet publication":p?.stale?"Delayed closing balance":undefined} detail={[c?.reason,p?.actual_cutoff?`As of ${p.actual_cutoff}`:null].filter(Boolean).join(" · ")}/>;
  }
- return <section className="panel statement-panel"><div className="panel-heading"><div><h2 className="statement-title">Spark balance sheet statement</h2></div>{report&&<button className="button" onClick={()=>setExpanded(collapsed.size?new Set(groups):new Set())}>{collapsed.size?"Expand all":"Collapse all"}</button>}</div>
- {report?<div className="table-wrap financial-wrap" tabIndex={0} role="region" aria-label="Spark annual balance sheet statement; scroll horizontally for all months"><table className="financial-table"><StatementTableHeader months={calendar} label="Balance sheet categories and items" totalLabel="Latest"/><tbody>
+ return <section className="panel statement-panel"><div className="panel-heading"><div><h2 className="statement-title">{report ? name(report.prime) : "Prime"} balance sheet statement</h2></div>{report&&<button className="button" onClick={()=>setExpanded(collapsed.size?new Set(groups):new Set())}>{collapsed.size?"Expand all":"Collapse all"}</button>}</div>
+ {report?<div className="table-wrap financial-wrap" tabIndex={0} role="region" aria-label={`${report ? name(report.prime) : "Prime"} annual balance sheet statement; scroll horizontally for all months`}><table className="financial-table"><StatementTableHeader months={calendar} label="Balance sheet categories and items" totalLabel="Latest"/><tbody>
  {visibleStatementLines(rows,collapsed).map(row=>row.kind==="section"?<StatementSectionRow key={row.id} id={row.id} depth={row.level} columns={calendar.length+2}>{row.label}</StatementSectionRow>:<tr key={row.id} data-row-id={row.id} data-depth={row.level} className={row.kind||(groups.has(row.id)?"group":"")}><th scope="row" style={{"--statement-depth":row.level} as CSSProperties}>{groups.has(row.id)?<button className="row-toggle statement-label" aria-expanded={expanded.has(row.id)} onClick={()=>toggle(row.id)}>{expanded.has(row.id)?<ChevronDown size={13}/>:<ChevronRight size={13}/>}<span>{row.label}</span></button>:<span className="statement-label"><span className="row-toggle-spacer" aria-hidden="true"/><span>{row.label}</span></span>}</th>{calendar.map(m=><td key={m.key}>{number(row.id,m.key)}</td>)}<td className="year-total">{number(row.id)}</td></tr>)}
  </tbody></table></div>:<p className="panel-note">{message||"Balance sheet reporting is not yet available."}</p>}
  {report&&<p className="panel-note">Closing balances, including principal. Unsourced balances remain TBD. Latest shows the most recent period.</p>}

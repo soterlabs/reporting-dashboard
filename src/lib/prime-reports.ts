@@ -127,7 +127,7 @@ export function statementLines(
     ((prime === "spark" && sparkStatementPolicies.includes(financial.policy_version)) ||
       (financial.prime === prime && financial.dashboard_composition)) &&
     financial.statement_rows;
-  const rows: StatementLine[] = apiLayout
+  let rows: StatementLine[] = apiLayout
     ? apiLayout.map((r) => ({
         id: r.id,
         label: statementDisplayLabel(r.id, r.label),
@@ -137,6 +137,17 @@ export function statementLines(
         metricId: r.metric_id || undefined,
       }))
     : sheetStatementLines(prime, scope, financial);
+  if (financial?.entity_reporting) {
+    const expenseStart=rows.findIndex(r=>r.id==="expenses");
+    rows=expenseStart>=0?rows.slice(0,expenseStart):rows.filter(r=>r.id!=="net-income");
+    rows.push({id:"expenses",label:"Expenses",level:0,kind:"section"});
+    for(const source of financial.lines.filter(l=>l.id.startsWith("expenses.")&&l.id!=="expenses.total")){
+      const metadata=source as typeof source & {parent?:string|null;depth?:number};
+      rows.push({id:source.id,label:source.label,parent:metadata.parent||undefined,level:metadata.depth??1,metricId:source.id});
+    }
+    rows.push({id:"noninterest-expense",label:"Total noninterest expense",level:0,kind:"subtotal",metricId:"expenses.total"},
+      {id:"net-income",label:"Net income",level:0,kind:"total",metricId:"statement.net_income"});
+  }
   if (apiLayout && financial) {
     if (
       financial.source_lag_periods.length ||

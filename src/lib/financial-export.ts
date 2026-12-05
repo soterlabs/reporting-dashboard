@@ -5,6 +5,7 @@ import {
   positionAccruedIncome,
   metricExplanation,
   metricAmount,
+  metricExportValue,
   type FinancialPortfolio,
   type FinancialRead,
   type FinancialStatement,
@@ -76,11 +77,11 @@ export function statementCsvRows(
             ? ""
             : m.state === "future"
               ? "—"
-              : (metricAmount(line?.values[m.key]) ?? "TBD"),
+              : metricExportValue(line?.values[m.key]),
         ),
         row.kind === "section" || row.structural
           ? ""
-          : (metricAmount(line?.total) ?? "TBD"),
+          : metricExportValue(line?.total),
         (line
           ? [
               ...new Set(

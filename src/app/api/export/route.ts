@@ -1,3 +1,4 @@
+import {entityPrime} from "@/lib/entity-report";
 import {balanceSheetCsv} from "@/lib/balance-sheet";
 import {balanceSheetReport} from "@/lib/api";
 import { cashFlowApiCsv } from "@/lib/cash-flow-api";
@@ -53,12 +54,12 @@ export async function GET(request: Request) {
   const months = yearMonths(year);
   const month = chooseMonth(months, q.get("month") || undefined);
   if (q.get("view") === "balance-sheet") {
-    if (prime !== "spark" || year !== 2026 || (q.has("prime") && q.get("prime") !== "spark") || (q.has("year") && q.get("year") !== "2026") || q.has("dataset")) return Response.json({error:"Balance sheet supports Spark 2026"},{status:404});
+    if ((!entityPrime(prime) && prime !== "spark") || year !== 2026 || (q.has("prime") && q.get("prime") !== prime) || (q.has("year") && q.get("year") !== "2026") || q.has("dataset")) return Response.json({error:"Balance sheet supports Spark 2026"},{status:404});
     const selection=q.get("balance_sheet_selection");
     if (selection === "none") return Response.json({error:"No balance sheet publication selected"},{status:503});
     const read=await balanceSheetReport(prime,year,selection||undefined);
     if (!read.report) return Response.json({error:read.message||"Balance sheet unavailable"},{status:503});
-    return new Response("\uFEFF"+balanceSheetCsv(read.report).map(row=>row.map(cell).join(",")).join("\r\n"),{headers:{"Content-Type":"text/csv; charset=utf-8","Content-Disposition":`attachment; filename="spark-balance-sheet-${year}.csv"`,"Cache-Control":"no-store"}});
+    return new Response("\uFEFF"+balanceSheetCsv(read.report).map(row=>row.map(cell).join(",")).join("\r\n"),{headers:{"Content-Type":"text/csv; charset=utf-8","Content-Disposition":`attachment; filename="${prime}-balance-sheet-${year}.csv"`,"Cache-Control":"no-store"}});
   }
   const positions = q.get("view") === "positions";
   const source = q.get("dataset") === "source";
@@ -68,7 +69,7 @@ export async function GET(request: Request) {
   const cashFlow = q.get("view") === "cash-flow";
   if (cashFlow) {
     if (q.has("cash_flow_selection") && (q.has("cash_flow_revision") || q.has("cash_flow_as_of"))) return Response.json({error:"Select API revisions or a workbook snapshot, not both"},{status:400});
-    if (prime !== "spark" || year !== cashFlowSnapshot.year || (q.has("prime") && q.get("prime") !== "spark") || (q.has("year") && q.get("year") !== String(cashFlowSnapshot.year)) || q.has("dataset"))
+    if ((!entityPrime(prime) && prime !== "spark") || year !== cashFlowSnapshot.year || (q.has("prime") && q.get("prime") !== prime) || (q.has("year") && q.get("year") !== String(cashFlowSnapshot.year)) || q.has("dataset"))
       return Response.json({ error: "Cash flow workbook data is only available for Spark 2026" }, { status: 404 });
     if (!q.has("cash_flow_revision")) {
       const selected=q.get("cash_flow_selection");
