@@ -62,7 +62,7 @@ export function validateEntityReport(input:unknown,prime:Prime,year:number,kind:
   check(typeof l.id==="string"&&typeof l.label==="string"&&Number.isInteger(l.depth)&&l.depth>=0&&(kind==="income"?["leaf","subtotal"]:["sum","first","last"]).includes(l.aggregation),"row metadata");
   if(l.parent)check(byId.has(l.parent)&&byId.get(l.parent)!.depth+1===l.depth,"row hierarchy");
   check(Object.keys(l.values).sort().join(",")===r.periods.map(p=>p.key).sort().join(","),"row months");
-  for(const p of r.periods){const c=l.values[p.key];metric(c);check(p.state!=="future"||c.status==="future","future metric");if(amount(c)!==null)check(p.revision&&c.source_ref===p.revision,"metric source");}
+  for(const p of r.periods){const c=l.values[p.key];metric(c);check(p.state!=="future"||c.status==="future","future metric");if(amount(c)!==null)check(p.revision&&c.source_ref===p.revision,"metric source");if(p.stale&&amount(c)!==null)check(c.status==="partial","stale coverage");}
   metric(l.total);
   let elapsed=r.periods.filter(p=>p.state!=="future");if(kind==="income"&&"totals_through" in r)elapsed=elapsed.filter(p=>r.totals_through&&p.expected_cutoff&&p.expected_cutoff<=r.totals_through);if(kind!=="income"&&l.aggregation==="first")elapsed=elapsed.slice(0,1);if(kind!=="income"&&l.aggregation==="last")elapsed=elapsed.slice(-1);
   const cells=elapsed.map(p=>l.values[p.key]).filter(c=>(c as Metric&{applicability?:string}).applicability!=="not_applicable");
