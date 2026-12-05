@@ -1,3 +1,4 @@
+import {entityPrime} from "@/lib/entity-report";
 import {MarginsStatement} from "./margins-statement";
 import {
   financialPortfolioRows,
@@ -68,7 +69,7 @@ export function reportHref(
   const query = new URLSearchParams({
     prime,
     scope: "individual",
-    view: (view === "balance-sheet" || view === "margins") && prime !== "spark" ? "income" : view,
+    view: ((view === "balance-sheet" && prime !== "spark" && !entityPrime(prime)) || (view === "margins" && prime !== "spark")) ? "income" : view,
     year: String(year),
     month,
   });
@@ -86,7 +87,7 @@ export async function PrimeDashboard({
   const scope: Scope = individualScope();
   const view: View =
     prime === "spark" && param(search, "view") === "margins" ? "margins" :
-    prime === "spark" && param(search, "view") === "balance-sheet" ? "balance-sheet" :
+    (prime === "spark" || entityPrime(prime)) && param(search, "view") === "balance-sheet" ? "balance-sheet" :
     param(search, "view") === "reconciliation" ? "reconciliation" :
     param(search, "view") === "cash-flow" ? "cash-flow" :
     param(search, "view") === "positions" ? "positions" : "income";
@@ -99,7 +100,7 @@ export async function PrimeDashboard({
   const months = yearMonths(year);
   const month = chooseMonth(months, param(search, "month"));
   const title = scopeTitle(prime, scope);
-  const cashFlow = cashView && prime === "spark" && year === 2026 ? await cashFlowReport(prime,year) : null;
+  const cashFlow = cashView && (prime === "spark" || entityPrime(prime)) && year === 2026 ? await cashFlowReport(prime,year) : null;
   // Financial components are independent of the unclassified source schedule.
   const annual =
     view === "income" && scope === "individual"
@@ -224,13 +225,13 @@ export async function PrimeDashboard({
               <h1>{title}</h1>
               <p>
                 {scope === "individual"
-                  ? prime === "spark" ? "Income, cash flow, balance sheet and reconciliation." : "Income, cash flow and reconciliation."
+                  ? (prime === "spark" || entityPrime(prime)) ? "Income, cash flow, balance sheet and reconciliation." : "Income, cash flow and reconciliation."
                   : scope === "group"
                     ? "Prime and controlled entities · Consolidation scope TBD."
                     : "Prime agents combined · Inter-prime eliminations TBD."}
               </p>
             </div>
-            {!marginView && (!cashView || (prime === "spark" && year === 2026)) ? <a className="button export" href={`/api/export?${query}`}>
+            {!marginView && (!cashView || ((prime === "spark" || entityPrime(prime)) && year === 2026)) ? <a className="button export" href={`/api/export?${query}`}>
               <ArrowDownToLine size={15} />
               {cashView ? "Cash flow CSV" : view === "income" ? "Statement CSV" : balanceView ? "Balance sheet CSV" : "Positions CSV"}
             </a> : <span className="button export export-placeholder" aria-hidden="true" />}
@@ -252,7 +253,7 @@ export async function PrimeDashboard({
               >
                 Cash Flow Statement
               </Link>
-              {prime === "spark" && <Link href={reportHref(prime, scope, "balance-sheet", year, month.key)} className={balanceView ? "selected" : ""} aria-current={balanceView ? "page" : undefined}>Balance Sheet Statement</Link>}
+              {(prime === "spark" || entityPrime(prime)) && <Link href={reportHref(prime, scope, "balance-sheet", year, month.key)} className={balanceView ? "selected" : ""} aria-current={balanceView ? "page" : undefined}>Balance Sheet Statement</Link>}
               <Link
                 href={reportHref(prime, scope, "reconciliation", year, month.key)}
                 className={view === "reconciliation" ? "selected" : ""}

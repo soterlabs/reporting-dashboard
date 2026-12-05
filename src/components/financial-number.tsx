@@ -20,7 +20,7 @@ export function FinancialNumber({
     future,
     uncertainReason,
   });
-  const text = tone === "future" ? "—" : money(value);
+  const text = tone === "future" || evidence?.applicability === "not_applicable" ? "—" : money(value);
   return (
     <span
       className="financial-number"

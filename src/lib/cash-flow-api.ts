@@ -1,16 +1,17 @@
+import {validateEntityReport,entityPrime} from "./entity-report.ts";
 import { statementDisplayLabel } from "./statement-labels.ts";
 // Server-side validation of the stored cash-flow API contract. Workbook values
 // are not substituted when the API is absent; legacy exports remain separate.
 import { createHash } from "node:crypto";
 import Decimal from "decimal.js";
-import { metricAmount, type Metric } from "./financial.ts";
+import { metricAmount, metricExportValue, type Metric } from "./financial.ts";
 import type { Prime } from "./reporting.ts";
 import type { StatementLine } from "./prime-reports.ts";
 
 export interface CashFlowReport {
   schema_version: "cash-flow.v1";
-  policy_version: "spark-cash-flow.events.v1" | "spark-cash-flow.events.v2";
-  prime: "spark";
+  policy_version: "spark-cash-flow.events.v1" | "spark-cash-flow.events.v2" | "grove-entity.events.v1";
+  prime: Prime;
   year: number;
   as_of: string;
   selection: string;
@@ -71,6 +72,7 @@ export function mscEarnedEntitlement(doc: Pick<CashFlowReport, "methodology">, b
 }
 
 export function validateCashFlow(value: unknown, prime: Prime, year: number, revision?: string): CashFlowReport {
+  if (entityPrime(prime) && (value as {entity_reporting?:boolean})?.entity_reporting) return validateEntityReport(value,prime,year,"cash",revision) as CashFlowReport;
   const doc=value as CashFlowReport;
   requireValue(doc?.schema_version==="cash-flow.v1" && ["spark-cash-flow.events.v1","spark-cash-flow.events.v2"].includes(doc.policy_version) && doc.prime===prime && prime==="spark" && doc.year===year && year===2026,"identity");
   requireValue(doc.methodology?.msc_receivable_basis === undefined ||
@@ -139,5 +141,5 @@ export function validateCashFlow(value: unknown, prime: Prime, year: number, rev
 
 export function cashFlowApiCsv(doc: CashFlowReport): unknown[][] {
   return [["Line item",...doc.periods.map(p=>p.key),"YTD","Row ID","Parent row ID","Depth","Section","Report hash","Selection","Monthly coverage","Sources","Monthly quality","Monthly source references"],
-    ...doc.lines.map(row=>[statementDisplayLabel(row.id,row.label),...doc.periods.map(p=>row.kind==="section" ? "" : p.state==="future" ? "—" : metricAmount(row.values[p.key]) ?? "TBD"),row.kind==="section" ? "" : metricAmount(row.total) ?? "TBD",row.id,row.parent || "",row.depth,row.check ? "Reconciliation" : "Statement",doc.report_hash,doc.selection,JSON.stringify(Object.fromEntries(doc.periods.map(p=>[p.key,row.values[p.key].status]))),JSON.stringify(doc.source_manifest),JSON.stringify(Object.fromEntries(doc.periods.map(p=>[p.key,row.values[p.key].quality]))),JSON.stringify(Object.fromEntries(doc.periods.map(p=>[p.key,row.values[p.key].source_ref || null])))])];
+    ...doc.lines.map(row=>[statementDisplayLabel(row.id,row.label),...doc.periods.map(p=>row.kind==="section" ? "" : p.state==="future" ? "—" : metricExportValue(row.values[p.key])),row.kind==="section" ? "" : metricExportValue(row.total),row.id,row.parent || "",row.depth,row.check ? "Reconciliation" : "Statement",doc.report_hash,doc.selection,JSON.stringify(Object.fromEntries(doc.periods.map(p=>[p.key,row.values[p.key].status]))),JSON.stringify(doc.source_manifest),JSON.stringify(Object.fromEntries(doc.periods.map(p=>[p.key,row.values[p.key].quality]))),JSON.stringify(Object.fromEntries(doc.periods.map(p=>[p.key,row.values[p.key].source_ref || null])))])];
 }
