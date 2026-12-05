@@ -137,6 +137,16 @@ export function statementLines(
         metricId: r.metric_id || undefined,
       }))
     : sheetStatementLines(prime, scope, financial);
+  if (financial?.entity_reporting && financial.business_model === "demand_only") {
+    rows = [
+      {id:"revenue",label:"Revenue",level:0,kind:"section"},
+      {id:"demand",label:"Demand-side revenue",level:1,metricId:"statement.demand"},
+      {id:"dr",label:"DR (Distribution Rewards)",parent:"demand",level:2,metricId:"demand.distribution_rewards"},
+      {id:"ar",label:"AR (Agent rate)",parent:"demand",level:2,metricId:"demand.agent_rate"},
+      ...(prime === "skybase" ? [{id:"gar",label:"GAR (Governance Accessibility Rewards)",parent:"demand",level:2,metricId:"demand.gar"}] : []),
+      {id:"net-revenue",label:"Total net revenue",level:0,kind:"subtotal",metricId:"statement.net_revenue"},
+    ];
+  }
   if (financial?.entity_reporting) {
     const expenseStart=rows.findIndex(r=>r.id==="expenses");
     rows=expenseStart>=0?rows.slice(0,expenseStart):rows.filter(r=>r.id!=="net-income");

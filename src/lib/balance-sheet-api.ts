@@ -1,4 +1,4 @@
-import {validateEntityReport,entityPrime} from "./entity-report.ts";
+import {validateEntityReport,entityPrime,type EntityPolicy} from "./entity-report.ts";
 import {createHash} from "node:crypto";
 import Decimal from "decimal.js";
 import {metricAmount,type Metric} from "./financial.ts";
@@ -6,7 +6,7 @@ import type {Prime} from "./reporting.ts";
 import type {StatementLine} from "./prime-reports.ts";
 const D=Decimal.clone({precision:100,rounding:Decimal.ROUND_HALF_EVEN});
 export interface BalanceSheetReport {
- schema_version:"balance-sheet.v1";policy_version:"spark-balance-sheet.closing-stocks.v1"|"spark-balance-sheet.closing-stocks.v2"|"grove-entity.events.v1";prime:Prime;year:number;as_of:string;
+ schema_version:"balance-sheet.v1";policy_version:"spark-balance-sheet.closing-stocks.v1"|"spark-balance-sheet.closing-stocks.v2"|EntityPolicy;prime:Prime;year:number;as_of:string;
  periods:{key:string;state:"complete"|"partial"|"future";expected_cutoff:string|null;actual_cutoff:string|null;stale:boolean;sources:Record<string,string>}[];
  lines:{id:string;label:string;parent:string|null;depth:number;kind:NonNullable<StatementLine["kind"]>|null;aggregation:"last";components:{id:string;sign:number}[];values:Record<string,Metric>;total:Metric}[];
  source_manifest:Record<string,{kind:string;revision:string;cutoff:string;source_hash:string}>;

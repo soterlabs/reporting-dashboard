@@ -4,7 +4,8 @@ import Decimal from "decimal.js";
 import type {Prime} from "./reporting.ts";
 import type {Metric} from "./financial.ts";
 
-export const ENTITY_PRIMES = ["grove"] as const;
+export const ENTITY_PRIMES = ["grove", "skybase"] as const;
+export type EntityPolicy = `${(typeof ENTITY_PRIMES)[number]}-entity.events.v1`;
 export const entityPrime = (prime:Prime) => (ENTITY_PRIMES as readonly string[]).includes(prime);
 export const entityPolicy = (prime:Prime) => `${prime}-entity.events.v1`;
 const D=Decimal.clone({precision:100,rounding:Decimal.ROUND_HALF_EVEN});
@@ -18,7 +19,7 @@ function canonical(v:unknown):string {
 export const entityHash=(value:unknown)=>createHash("sha256").update(canonical(value)).digest("hex");
 type Period={key:string;state:"complete"|"partial"|"future";expected_cutoff:string|null;actual_cutoff:string|null;revision:string|null;stale:boolean};
 type Line={id:string;label:string;parent:string|null;depth:number;kind:string|null;aggregation:"sum"|"first"|"last"|"leaf"|"subtotal";annual_aggregation?:"sum"|"first"|"last";check:boolean;components?:{id:string;sign:1|-1}[];values:Record<string,Metric>;total:Metric};
-type Report={schema_version:string;policy_version:string;prime:Prime;year:number;as_of:string;selection:string;report_hash:string;entity_reporting:true;totals_through?:string|null;periods:Period[];lines:Line[];source_manifest:Record<string,{cutoff:string;document_hash:string;code_version:string}>};
+type Report={schema_version:string;policy_version:string;prime:Prime;year:number;as_of:string;selection:string;report_hash:string;entity_reporting:true;business_model?:"demand_only";totals_through?:string|null;periods:Period[];lines:Line[];source_manifest:Record<string,{cutoff:string;document_hash:string;code_version:string}>};
 const amount=(c:Metric)=>c.value??c.known_value;
 function metric(c:Metric){
  check(c&&["available","partial","unavailable","future"].includes(c.status)&&c.unit==="USD"&&["supported","estimate"].includes(c.quality||"")&&Array.isArray(c.source_paths),"metric metadata");
@@ -36,6 +37,7 @@ function equal(c:Metric,expected:ReturnType<typeof sum>){
 export function validateEntityReport(input:unknown,prime:Prime,year:number,kind:"income"|"cash"|"balance",revision?:string):unknown {
  const r=input as Report;
  check(entityPrime(prime)&&r?.entity_reporting===true&&r.prime===prime&&r.year===year&&year===2026&&r.policy_version===entityPolicy(prime),"identity");
+ if(prime==="skybase")check(r.business_model==="demand_only","business model");
  check(r.schema_version==={income:"3.0",cash:"cash-flow.v1",balance:"balance-sheet.v1"}[kind],"schema");
  check(/^2026-\d\d-\d\d$/.test(r.as_of)&&Number.isFinite(Date.parse(r.as_of))&&new Date(r.as_of+"T00:00:00Z").toISOString().slice(0,10)===r.as_of,"as-of");
  check(hash(r.report_hash)&&typeof r.selection==="string"&&(!revision||r.selection===revision),"selection/hash");
@@ -43,6 +45,7 @@ export function validateEntityReport(input:unknown,prime:Prime,year:number,kind:
  const selected=JSON.parse(Buffer.from(r.selection,"base64url").toString());
  check(Object.keys(selected).sort().join(",")==="as_of,kind,policy_version,prime,revisions,year"&&selected.prime===prime&&selected.year===year&&selected.kind===kind&&selected.as_of===r.as_of&&selected.policy_version===r.policy_version,"selection scope");
  check(Array.isArray(r.periods)&&r.periods.length===12&&Array.isArray(selected.revisions)&&selected.revisions.length===12&&Array.isArray(r.lines),"calendar/rows");
+ if(kind==="income"&&r.business_model==="demand_only")check(!r.lines.some(l=>/^(investment|funding|gains)\./.test(l.id)),"demand-only perimeter");
  const byId=new Map(r.lines.map(l=>[l.id,l]));check(byId.size===r.lines.length,"duplicate row");
  const required={income:["statement.net_revenue","statement.noninterest_expense","statement.net_income"],cash:["net-income","net-operating","net-investing","net-financing","net-cash-change","opening-cash","measured-cash","reconciliation-gap"],balance:["assets.total","liabilities.total","equity.total","liabilities_equity.total"]}[kind];
  check(required.every(id=>byId.has(id)),"required statement rows");
