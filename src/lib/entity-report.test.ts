@@ -86,4 +86,6 @@ test("Skybase uses demand-only income, API expenses and GAR without allocation p
  assert.equal(statementFinancialLine(report,rows.find(r=>r.id==="net-revenue")!)?.values["2026-10"].value,"100");
  assert.equal(withPrimeExpenses("skybase",2026,report),report);
  assert.throws(()=>validateStatement(report,"grove",2026));
+ doc.lines.push({...structuredClone(template),id:"investment.hidden_principal",label:"Forbidden allocation"});rehash(doc);
+ assert.throws(()=>validateStatement(doc,"skybase",2026),/demand-only perimeter/);
 });

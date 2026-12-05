@@ -45,6 +45,7 @@ export function validateEntityReport(input:unknown,prime:Prime,year:number,kind:
  const selected=JSON.parse(Buffer.from(r.selection,"base64url").toString());
  check(Object.keys(selected).sort().join(",")==="as_of,kind,policy_version,prime,revisions,year"&&selected.prime===prime&&selected.year===year&&selected.kind===kind&&selected.as_of===r.as_of&&selected.policy_version===r.policy_version,"selection scope");
  check(Array.isArray(r.periods)&&r.periods.length===12&&Array.isArray(selected.revisions)&&selected.revisions.length===12&&Array.isArray(r.lines),"calendar/rows");
+ if(kind==="income"&&r.business_model==="demand_only")check(!r.lines.some(l=>/^(investment|funding|gains)\./.test(l.id)),"demand-only perimeter");
  const byId=new Map(r.lines.map(l=>[l.id,l]));check(byId.size===r.lines.length,"duplicate row");
  const required={income:["statement.net_revenue","statement.noninterest_expense","statement.net_income"],cash:["net-income","net-operating","net-investing","net-financing","net-cash-change","opening-cash","measured-cash","reconciliation-gap"],balance:["assets.total","liabilities.total","equity.total","liabilities_equity.total"]}[kind];
  check(required.every(id=>byId.has(id)),"required statement rows");
