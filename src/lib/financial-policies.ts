@@ -18,7 +18,7 @@ export const sparkStatementPolicies = [
 ];
 export const sparkAmmPolicies = [sparkAmmPolicy, ...sparkStatementPolicies];
 export const sparkIncomePolicies = [sparkIncomePolicy, ...sparkAmmPolicies];
-export const archivePolicies = [archivePolicy, ...sparkIncomePolicies, "grove-entity.events.v1", "skybase-entity.events.v1", "keel-entity.events.v1"];
+export const archivePolicies = [archivePolicy, ...sparkIncomePolicies, "grove-entity.events.v1", "skybase-entity.events.v1", "keel-entity.events.v1", "osero-entity.events.v1"];
 export const offchainPolicies = [offchainPolicy, ...archivePolicies];
 export const allocationRewardsPolicies = [
   allocationRewardsPolicy,
