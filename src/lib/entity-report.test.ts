@@ -89,3 +89,13 @@ test("Skybase uses demand-only income, API expenses and GAR without allocation p
  doc.lines.push({...structuredClone(template),id:"investment.hidden_principal",label:"Forbidden allocation"});rehash(doc);
  assert.throws(()=>validateStatement(doc,"skybase",2026),/demand-only perimeter/);
 });
+
+test("Keel runoff uses demand-only statements and preserves inactive DR separately from cash",()=>{
+ for(const kind of ["income","cash","balance"] as const){
+  const doc=fixture(kind);Object.assign(doc,{prime:"keel",policy_version:"keel-entity.events.v1",business_model:"demand_only"});
+  const selected=JSON.parse(Buffer.from(doc.selection,"base64url").toString());Object.assign(selected,{prime:"keel",policy_version:"keel-entity.events.v1"});doc.selection=Buffer.from(JSON.stringify(selected)).toString("base64url");rehash(doc);
+  assert.equal((validateEntityReport(doc,"keel",2026,kind) as {prime:string}).prime,"keel");
+  if(kind==="income")assert.ok(!statementLines("keel","individual",validateStatement(doc,"keel",2026)).some(r=>r.id==="gar"));
+  assert.throws(()=>validateEntityReport(doc,"skybase",2026,kind));
+ }
+});
