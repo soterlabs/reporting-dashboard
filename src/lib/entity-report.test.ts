@@ -111,3 +111,10 @@ test("Osero allocator, services and expenses use disjoint API rows and the same 
  assert.equal(statementFinancialLine(report,rows.find(r=>r.id==="revenue.services")!)?.values["2026-10"].value,"100");
  assert.throws(()=>validateStatement(report,"spark",2026));
 });
+
+
+test("inactive subtotal components are omitted while missing inputs still reduce coverage",()=>{
+ const doc=fixture("income");const expense=doc.lines[1];const c={...cell(),applicability:"not_applicable",source_ref:ref};Object.assign(expense.values["2026-10"],c);expense.total=cell();doc.lines[2].values["2026-10"]={...cell("100"),source_ref:ref};doc.lines[2].total={...cell(null,"partial"),known_value:"100"};rehash(doc);
+ validateStatement(doc,"grove",2026);
+ Object.assign(expense.values["2026-10"],{value:"25",status:"available"});rehash(doc);assert.throws(()=>validateStatement(doc,"grove",2026),/inactive metric/);
+});
