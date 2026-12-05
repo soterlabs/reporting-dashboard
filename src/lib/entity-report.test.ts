@@ -5,6 +5,8 @@ import {validateCashFlow,cashFlowApiCsv} from "./cash-flow-api.ts";
 import {validateBalanceSheet} from "./balance-sheet-api.ts";
 import {validateStatement,metricExportValue} from "./financial.ts";
 import {withPrimeExpenses} from "./spark-expenses.ts";
+import {statementLines} from "./prime-reports.ts";
+import {statementFinancialLine} from "./statement-values.ts";
 
 const ref="a".repeat(64);
 function cell(value:string|null=null,status=value===null?"unavailable":"available"){
@@ -52,4 +54,22 @@ test("inactive remains distinct from missing and zero in presentation exports",(
  assert.equal(metricExportValue(cell("0") as Parameters<typeof metricExportValue>[0]),"0");
  const cash=validateCashFlow(fixture("cash"),"grove",2026);
  assert.equal(cashFlowApiCsv(cash)[1][10],"75");
+});
+test("Grove archive families and API-owned expense hierarchy remain visible with their actual API values",()=>{
+ const doc=fixture("income");
+ const template=structuredClone(doc.lines[1]);
+ const additions=[
+  {...structuredClone(template),id:"investment.gaclo",label:"GACLO return",family:"RWA funds",aggregation:"leaf"},
+  {...structuredClone(template),id:"expenses.operating",label:"Operating expenses",parent:null,depth:1,aggregation:"subtotal"},
+  {...structuredClone(template),id:"expenses.compensation",label:"Compensation and benefits",parent:"expenses.operating",depth:2,aggregation:"leaf"},
+  {...structuredClone(template),id:"expenses.total",label:"Total noninterest expense",aggregation:"subtotal"},
+ ];
+ doc.lines.push(...additions);rehash(doc);
+ const report=validateStatement(doc,"grove",2026);
+ const layout=statementLines("grove","individual",report);
+ assert.ok(layout.some(r=>r.id==="investment.gaclo"&&r.parent==="statement.family.rwa_funds"));
+ const compensation=layout.find(r=>r.id==="expenses.compensation")!;
+ assert.equal(compensation.parent,"expenses.operating");
+ assert.equal(statementFinancialLine(report,compensation)?.values["2026-10"].value,"25");
+ assert.equal(statementFinancialLine(report,layout.find(r=>r.id==="noninterest-expense")!)?.values["2026-10"].value,"25");
 });

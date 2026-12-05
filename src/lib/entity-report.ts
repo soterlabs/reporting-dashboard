@@ -53,7 +53,7 @@ export function validateEntityReport(input:unknown,prime:Prime,year:number,kind:
   check(p.key===key&&p.state===state&&p.expected_cutoff===expected&&p.revision===selected.revisions[i]&&p.stale===Boolean(p.actual_cutoff&&expected&&p.actual_cutoff<expected),"calendar selection");
   if(p.revision){
    refs.add(p.revision);const source=r.source_manifest[p.revision];
-   check(hash(p.revision)&&source&&hash(source.document_hash)&&source.cutoff===p.actual_cutoff&&p.actual_cutoff?.slice(0,7)===key&&expected&&p.actual_cutoff<=expected&&(state!=="complete"||p.actual_cutoff===last),"source cutoff");
+   check(hash(p.revision)&&source&&hash(source.document_hash)&&source.cutoff===p.actual_cutoff&&p.actual_cutoff?.slice(0,7)===key&&expected&&p.actual_cutoff<=expected&&(kind==="income"||state!=="complete"||p.actual_cutoff===last),"source cutoff");
   }else check(p.actual_cutoff===null,"absent source");
   check(state!=="future"||p.revision===null,"future source");
  }
