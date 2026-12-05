@@ -4,7 +4,8 @@ import Decimal from "decimal.js";
 import type {Prime} from "./reporting.ts";
 import type {Metric} from "./financial.ts";
 
-export const ENTITY_PRIMES = ["grove"] as const;
+export const ENTITY_PRIMES = ["grove", "skybase"] as const;
+export type EntityPolicy = `${(typeof ENTITY_PRIMES)[number]}-entity.events.v1`;
 export const entityPrime = (prime:Prime) => (ENTITY_PRIMES as readonly string[]).includes(prime);
 export const entityPolicy = (prime:Prime) => `${prime}-entity.events.v1`;
 const D=Decimal.clone({precision:100,rounding:Decimal.ROUND_HALF_EVEN});
@@ -18,7 +19,7 @@ function canonical(v:unknown):string {
 export const entityHash=(value:unknown)=>createHash("sha256").update(canonical(value)).digest("hex");
 type Period={key:string;state:"complete"|"partial"|"future";expected_cutoff:string|null;actual_cutoff:string|null;revision:string|null;stale:boolean};
 type Line={id:string;label:string;parent:string|null;depth:number;kind:string|null;aggregation:"sum"|"first"|"last"|"leaf"|"subtotal";annual_aggregation?:"sum"|"first"|"last";check:boolean;components?:{id:string;sign:1|-1}[];values:Record<string,Metric>;total:Metric};
-type Report={schema_version:string;policy_version:string;prime:Prime;year:number;as_of:string;selection:string;report_hash:string;entity_reporting:true;totals_through?:string|null;periods:Period[];lines:Line[];source_manifest:Record<string,{cutoff:string;document_hash:string;code_version:string}>};
+type Report={schema_version:string;policy_version:string;prime:Prime;year:number;as_of:string;selection:string;report_hash:string;entity_reporting:true;business_model?:"demand_only";totals_through?:string|null;periods:Period[];lines:Line[];source_manifest:Record<string,{cutoff:string;document_hash:string;code_version:string}>};
 const amount=(c:Metric)=>c.value??c.known_value;
 function metric(c:Metric){
  check(c&&["available","partial","unavailable","future"].includes(c.status)&&c.unit==="USD"&&["supported","estimate"].includes(c.quality||"")&&Array.isArray(c.source_paths),"metric metadata");
@@ -36,6 +37,7 @@ function equal(c:Metric,expected:ReturnType<typeof sum>){
 export function validateEntityReport(input:unknown,prime:Prime,year:number,kind:"income"|"cash"|"balance",revision?:string):unknown {
  const r=input as Report;
  check(entityPrime(prime)&&r?.entity_reporting===true&&r.prime===prime&&r.year===year&&year===2026&&r.policy_version===entityPolicy(prime),"identity");
+ if(prime==="skybase")check(r.business_model==="demand_only","business model");
  check(r.schema_version==={income:"3.0",cash:"cash-flow.v1",balance:"balance-sheet.v1"}[kind],"schema");
  check(/^2026-\d\d-\d\d$/.test(r.as_of)&&Number.isFinite(Date.parse(r.as_of))&&new Date(r.as_of+"T00:00:00Z").toISOString().slice(0,10)===r.as_of,"as-of");
  check(hash(r.report_hash)&&typeof r.selection==="string"&&(!revision||r.selection===revision),"selection/hash");

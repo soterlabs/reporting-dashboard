@@ -67,6 +67,7 @@ export interface Metric {
 }
 export interface FinancialStatement {
   entity_reporting?: boolean;
+  business_model?: "demand_only";
   shared_expense_error?: string;
   shared_expense_input?: {revision_id:string; snapshot:import("./spark-expenses.ts").ExpenseSnapshot};
   schema_version: "3.0";

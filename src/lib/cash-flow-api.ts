@@ -1,4 +1,4 @@
-import {validateEntityReport,entityPrime} from "./entity-report.ts";
+import {validateEntityReport,entityPrime,type EntityPolicy} from "./entity-report.ts";
 import { statementDisplayLabel } from "./statement-labels.ts";
 // Server-side validation of the stored cash-flow API contract. Workbook values
 // are not substituted when the API is absent; legacy exports remain separate.
@@ -10,7 +10,7 @@ import type { StatementLine } from "./prime-reports.ts";
 
 export interface CashFlowReport {
   schema_version: "cash-flow.v1";
-  policy_version: "spark-cash-flow.events.v1" | "spark-cash-flow.events.v2" | "grove-entity.events.v1";
+  policy_version: "spark-cash-flow.events.v1" | "spark-cash-flow.events.v2" | EntityPolicy;
   prime: Prime;
   year: number;
   as_of: string;

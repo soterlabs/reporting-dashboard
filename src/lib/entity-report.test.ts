@@ -73,3 +73,17 @@ test("Grove archive families and API-owned expense hierarchy remain visible with
  assert.equal(statementFinancialLine(report,compensation)?.values["2026-10"].value,"25");
  assert.equal(statementFinancialLine(report,layout.find(r=>r.id==="noninterest-expense")!)?.values["2026-10"].value,"25");
 });
+
+test("Skybase uses demand-only income, API expenses and GAR without allocation placeholders",()=>{
+ const doc=fixture("income");
+ Object.assign(doc,{prime:"skybase",policy_version:"skybase-entity.events.v1",business_model:"demand_only"});
+ const selected=JSON.parse(Buffer.from(doc.selection,"base64url").toString());Object.assign(selected,{prime:"skybase",policy_version:"skybase-entity.events.v1"});doc.selection=Buffer.from(JSON.stringify(selected)).toString("base64url");
+ const template=doc.lines[0];
+ doc.lines.push(...["statement.demand","demand.agent_rate","demand.distribution_rewards","demand.gar","expenses.total"].map(id=>({...structuredClone(template),id,label:id})));
+ rehash(doc);const report=validateStatement(doc,"skybase",2026);const rows=statementLines("skybase","individual",report);
+ assert.ok(rows.some(r=>r.id==="gar"&&r.parent==="demand"));
+ assert.ok(!rows.some(r=>["interest","funding","curator","protocol","gains"].includes(r.id)));
+ assert.equal(statementFinancialLine(report,rows.find(r=>r.id==="net-revenue")!)?.values["2026-10"].value,"100");
+ assert.equal(withPrimeExpenses("skybase",2026,report),report);
+ assert.throws(()=>validateStatement(report,"grove",2026));
+});
