@@ -99,3 +99,22 @@ test("Keel runoff uses demand-only statements and preserves inactive DR separate
   assert.throws(()=>validateEntityReport(doc,"skybase",2026,kind));
  }
 });
+
+test("Osero allocator, services and expenses use disjoint API rows and the same statement styles",()=>{
+ const doc=fixture("income");Object.assign(doc,{prime:"osero",policy_version:"osero-entity.events.v1"});
+ const selected=JSON.parse(Buffer.from(doc.selection,"base64url").toString());Object.assign(selected,{prime:"osero",policy_version:"osero-entity.events.v1"});doc.selection=Buffer.from(JSON.stringify(selected)).toString("base64url");
+ const template=doc.lines[0];for(const id of ["revenue.services","investment.sparklend.usds","investment.gauntlet.usdc","expenses.total"])doc.lines.push({...structuredClone(template),id,label:id});rehash(doc);
+ const report=validateStatement(doc,"osero",2026);const rows=statementLines("osero","individual",report);
+ assert.equal(rows.filter(r=>r.id==="revenue.services").length,1);
+ assert.equal(rows.find(r=>r.id==="investment.gauntlet.usdc")?.parent,"interest");
+ assert.ok(!rows.some(r=>r.id==="gar"||r.id==="protocol"));assert.equal(withPrimeExpenses("osero",2026,report),report);
+ assert.equal(statementFinancialLine(report,rows.find(r=>r.id==="revenue.services")!)?.values["2026-10"].value,"100");
+ assert.throws(()=>validateStatement(report,"spark",2026));
+});
+
+
+test("inactive subtotal components are omitted while missing inputs still reduce coverage",()=>{
+ const doc=fixture("income");const expense=doc.lines[1];const c={...cell(),applicability:"not_applicable",source_ref:ref};Object.assign(expense.values["2026-10"],c);expense.total=cell();doc.lines[2].values["2026-10"]={...cell("100"),source_ref:ref};doc.lines[2].total={...cell(null,"partial"),known_value:"100"};rehash(doc);
+ validateStatement(doc,"grove",2026);
+ Object.assign(expense.values["2026-10"],{value:"25",status:"available"});rehash(doc);assert.throws(()=>validateStatement(doc,"grove",2026),/inactive metric/);
+});

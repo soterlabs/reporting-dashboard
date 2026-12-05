@@ -4,7 +4,7 @@ import Decimal from "decimal.js";
 import type {Prime} from "./reporting.ts";
 import type {Metric} from "./financial.ts";
 
-export const ENTITY_PRIMES = ["grove", "skybase", "keel"] as const;
+export const ENTITY_PRIMES = ["grove", "skybase", "keel", "osero"] as const;
 export type EntityPolicy = `${(typeof ENTITY_PRIMES)[number]}-entity.events.v1`;
 export const entityPrime = (prime:Prime) => (ENTITY_PRIMES as readonly string[]).includes(prime);
 export const entityPolicy = (prime:Prime) => `${prime}-entity.events.v1`;
@@ -22,6 +22,8 @@ type Line={id:string;label:string;parent:string|null;depth:number;kind:string|nu
 type Report={schema_version:string;policy_version:string;prime:Prime;year:number;as_of:string;selection:string;report_hash:string;entity_reporting:true;business_model?:"demand_only";totals_through?:string|null;periods:Period[];lines:Line[];source_manifest:Record<string,{cutoff:string;document_hash:string;code_version:string}>};
 const amount=(c:Metric)=>c.value??c.known_value;
 function metric(c:Metric){
+ const applicability=(c as Metric&{applicability?:string}).applicability;
+ check(applicability===undefined||applicability==="not_applicable"&&c.status==="unavailable"&&c.value===null&&c.known_value===null,"inactive metric");
  check(c&&["available","partial","unavailable","future"].includes(c.status)&&c.unit==="USD"&&["supported","estimate"].includes(c.quality||"")&&Array.isArray(c.source_paths),"metric metadata");
  for(const v of [c.value,c.known_value])check(v===null||typeof v==="string"&&/^-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?$/.test(v)&&new D(v).isFinite(),"decimal");
  check(c.status==="available"?c.value!==null&&c.known_value===null:c.status==="partial"?c.value===null&&c.known_value!==null:c.value===null&&c.known_value===null,"amount/coverage");
@@ -72,7 +74,7 @@ export function validateEntityReport(input:unknown,prime:Prime,year:number,kind:
   equal(l.total,sum(cells));
   if(l.components){
    check(l.components.every(t=>byId.has(t.id)&&[1,-1].includes(t.sign))&&new Set(l.components.map(t=>t.id)).size===l.components.length,"components");
-   for(const p of r.periods.filter(p=>p.state!=="future"))equal(l.values[p.key],sum(l.components.map(t=>byId.get(t.id)!.values[p.key]),l.components.map(t=>t.sign)));
+   for(const p of r.periods.filter(p=>p.state!=="future")){const terms=l.components.filter(t=>(byId.get(t.id)!.values[p.key] as Metric&{applicability?:string}).applicability!=="not_applicable");equal(l.values[p.key],sum(terms.map(t=>byId.get(t.id)!.values[p.key]),terms.map(t=>t.sign)));}
   }
  }
  return r;

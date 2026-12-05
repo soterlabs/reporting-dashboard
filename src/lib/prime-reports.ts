@@ -147,6 +147,21 @@ export function statementLines(
       {id:"net-revenue",label:"Total net revenue",level:0,kind:"subtotal",metricId:"statement.net_revenue"},
     ];
   }
+  if (financial?.entity_reporting && prime === "osero") {
+    rows = [
+      {id:"revenue",label:"Revenue",level:0,kind:"section"},
+      {id:"demand",label:"Demand-side revenue",level:1,metricId:"statement.demand"},
+      {id:"dr",label:"DR (Distribution Rewards)",parent:"demand",level:2,metricId:"demand.distribution_rewards"},
+      {id:"ar",label:"AR (Agent rate)",parent:"demand",level:2,metricId:"demand.agent_rate"},
+      {id:"revenue.services",label:"Services revenue",level:1,metricId:"revenue.services"},
+      {id:"noninterest-income",label:"Noninterest revenue",level:0,kind:"subtotal",metricId:"statement.noninterest_income"},
+      {id:"interest",label:"Allocation revenue",level:1,metricId:"statement.investment_income"},
+      ...financial.lines.filter(l=>l.id.startsWith("investment.")||l.id.startsWith("rewards.allocations.")).map(l=>({id:l.id,label:l.label,parent:"interest",level:2,metricId:l.id})),
+      {id:"funding",label:"Cost of capital",level:1,metricId:"funding.sky.net"},
+      {id:"net-interest",label:"Net interest income",level:0,kind:"subtotal",metricId:"statement.net_interest_income"},
+      {id:"net-revenue",label:"Total net revenue",level:0,kind:"subtotal",metricId:"statement.net_revenue"},
+    ];
+  }
   if (financial?.entity_reporting) {
     const expenseStart=rows.findIndex(r=>r.id==="expenses");
     rows=expenseStart>=0?rows.slice(0,expenseStart):rows.filter(r=>r.id!=="net-income");
