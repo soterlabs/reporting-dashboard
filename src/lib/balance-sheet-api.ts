@@ -67,7 +67,12 @@ export function validateBalanceSheet(value:unknown,prime:Prime,year:number,revis
    const cell=row.values[p.key];metric(cell);requireValue((cell.status==="future")===(p.state==="future"),"future values");
    requireValue(cell.source_refs!.every(ref=>used.has(ref)&&doc.source_manifest[ref].cutoff<=(p.expected_cutoff||"")),"amount provenance");
    requireValue(metricAmount(cell)===null||cell.source_refs!.length>0,"unbacked value");
-   if (!["current_earnings","total_equity","liabilities_equity"].includes(row.id)) requireValue(cell.source_refs!.every(ref=>doc.source_manifest[ref].cutoff===p.actual_cutoff),"mixed closing cutoffs");
+   for(const ref of cell.source_refs!) {
+    const source=doc.source_manifest[ref];
+    if(source.cutoff!==p.actual_cutoff)requireValue(
+      ["current_earnings","token_awards","buybacks_equity","total_equity","liabilities_equity"].includes(row.id)&&source.kind==="cash"&&p.actual_cutoff!==null&&source.cutoff<=p.actual_cutoff,
+      "mixed closing cutoffs");
+   }
    if(row.kind==="section")requireValue(metricAmount(cell)===null&&row.components.length===0,"section amounts");
    if(row.components.length&&p.state!=="future"){
     const children=row.components.map(c=>byId.get(c.id)!.values[p.key]),known=children.filter(c=>metricAmount(c)!==null);

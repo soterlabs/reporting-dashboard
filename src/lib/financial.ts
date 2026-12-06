@@ -233,8 +233,8 @@ const date = (v: unknown) =>
   /^\d{4}-\d\d-\d\d$/.test(v) &&
   Number.isFinite(Date.parse(v)) &&
   new Date(v).toISOString().slice(0, 10) === v;
-function requireValue(ok: unknown): asserts ok {
-  if (!ok) throw new Error("Financial reporting contract mismatch");
+function requireValue(ok: unknown, context?: string): asserts ok {
+  if (!ok) throw new Error(`Financial reporting contract mismatch${context ? ` (${context})` : ""}`);
 }
 function metric(v: Metric) {
   requireValue(
@@ -703,7 +703,9 @@ export function validateStatement(
                   l.id.startsWith("gains.") ||
                   l.id.startsWith("investment.venue.") ||
                   (v.policy_version === sparkReviewPolicy &&
-                    ((l.id === "investment.steakhouse_usdc" && cell.recognition === "accrual" &&
+                    ((l.id === "expenses.launch_liquidity" && cell.recognition === "accrual" &&
+                      cell.quality === "estimate" && cell.basis === "User-confirmed 2026-12-05 expense-on-send and credit-on-return; no capital claim") ||
+                     (l.id === "investment.steakhouse_usdc" && cell.recognition === "accrual" &&
                       cell.basis === "ERC4626_net_claim_change_less_verified_capital_flows") ||
                      (l.id === "investment.sky_staking" && cell.recognition === "receipt" &&
                       cell.basis === "verified_Lockstake_USDS_rewards_receipt_basis"))) ||
@@ -736,6 +738,7 @@ export function validateStatement(
               cell.period_start === `${p.key}-01` &&
               date(cell.period_end) &&
               cell.period_end! <= source.cutoff,
+            `sourced metric: ${l.id}/${p.key}`,
           );
         if (
           rwaPolicies.includes(v.policy_version) &&

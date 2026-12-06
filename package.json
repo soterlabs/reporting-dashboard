@@ -10,7 +10,8 @@
     "build": "next build",
     "start": "next start --hostname 0.0.0.0",
     "test": "node --experimental-strip-types --test src/lib/*.test.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "check:live": "node --experimental-strip-types scripts/check-reporting-contracts.mjs"
   },
   "dependencies": {
     "decimal.js": "^10.6.0",
