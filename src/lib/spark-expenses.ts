@@ -7,6 +7,7 @@ import groveRaw from "./data/grove-expenses-2026.v1.json" with { type: "json" };
 import { metricAmount, type FinancialStatement, type Metric } from "./financial.ts";
 import { statementLines, yearMonths, type Month } from "./prime-reports.ts";
 import { statementFinancialLine } from "./statement-values.ts";
+import { sparkReviewPolicy } from "./financial-policies.ts";
 import type { Prime } from "./reporting.ts";
 
 const D = Decimal.clone({ precision: 100 });
@@ -117,6 +118,13 @@ export function withPrimeExpenses(prime: Prime, year: number, input: FinancialSt
   const contributor = prime === "spark" ? input?.lines.find(l=>l.id === "expenses.compensation.spk") : undefined;
   if (contributor && !data.includes_contributor_compensation) data.lines.push({id:contributor.id,label:contributor.label,parent:"expenses.compensation",source_row:7,
     values:Object.fromEntries(months.map(m=>[m,metricAmount(contributor.values[m])]))});
+  // This separately published adjustment is not in the workbook. Preserve its
+  // source coverage and sign, including expense credits on cash returns.
+  const launch = prime === "spark" && input?.policy_version === sparkReviewPolicy
+    ? input.lines.find(l=>l.id === "expenses.launch_liquidity") : undefined;
+  const additionalLaunch = launch && !data.lines.some(l=>l.id === launch.id) ? launch : undefined;
+  if (additionalLaunch) data.lines.push({id:additionalLaunch.id,label:additionalLaunch.label,parent:"expenses.other",source_row:26,
+    values:Object.fromEntries(months.map(m=>[m,metricAmount(additionalLaunch.values[m])]))});
   check(data.prime===prime,"expense snapshot perimeter differs");
   check(!input?.dashboard_composition, "composition requires the original API input");
   check(!input || (input.prime === prime && input.year === year), "API input perimeter differs");
@@ -151,6 +159,7 @@ export function withPrimeExpenses(prime: Prime, year: number, input: FinancialSt
       }
       const end = new Date(Date.UTC(2026, Number(p.key.slice(5)), 0)).toISOString().slice(0, 10);
       const value = source.values[p.key];
+      if (additionalLaunch && source.id === additionalLaunch.id) return [p.key, structuredClone(additionalLaunch.values[p.key])];
       if (contributor && source.id === contributor.id && p.expected_cutoff && p.expected_cutoff >= end)
         return [p.key, structuredClone(contributor.values[p.key])];
       if (value == null || !p.expected_cutoff || p.expected_cutoff < end) return [p.key, emptyMetric(false, value == null ? "expense_not_provided" : "monthly_expense_after_selected_cutoff")];

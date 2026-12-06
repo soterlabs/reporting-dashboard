@@ -32,6 +32,16 @@ npm run build
 npm start
 ```
 
+## Live contract smoke check
+
+Run `npm run check:live` after API or dashboard contract changes. It uses the
+same loaders, strict validators, expense composition and CSV builders as the
+application for every supported prime/view, including Spark's reviewed policy.
+Set `REPORTING_API_URL` to check a different deployment. The check is read-only
+and fails on rejected publications or retained/error fallbacks; genuine missing
+financial inputs remain valid missing values. Run it alongside the offline tests
+and typecheck before release; it requires access to the chosen API.
+
 ## Reporting API documentation
 
 The authoritative guide in settlement-cycle is [`docs/pipeline/settlement-reporting-api.md`](https://github.com/soterlabs/settlement-cycle/blob/main/docs/pipeline/settlement-reporting-api.md).
