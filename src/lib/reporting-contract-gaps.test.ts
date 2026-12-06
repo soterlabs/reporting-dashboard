@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import test from "node:test";
 import Decimal from "decimal.js";
+import { createHash } from "node:crypto";
 import { financialStatements } from "./api.ts";
 import { balanceSheetHash, validateBalanceSheet, type BalanceSheetReport } from "./balance-sheet-api.ts";
 import { balanceSheetCsv } from "./balance-sheet.ts";
@@ -98,4 +99,18 @@ test("historical equity permission does not allow cross-month asset or unsourced
  assert.throws(()=>validateBalanceSheet(rehash(missing),"spark",2026),/unbacked value/);
  const wrong=balance();wrong.lines.find(l=>l.id==="token_awards")!.values["2026-11"].recognition="accrual";
  assert.throws(()=>validateBalanceSheet(rehash(wrong),"spark",2026),/metadata/);
+});
+
+
+test("an adjustment already represented in the shared expense snapshot is counted once with that snapshot's coverage",()=>{
+ const doc=validateStatement(income(),"spark",2026);const expense=shared();
+ // The supported snapshot contract permits this reviewed ID as an imported
+ // expense leaf. It is not another add-on beside the same workbook row.
+ const existing=expense.snapshot.lines.find((l:{id:string})=>l.id==="expenses.liquidity");
+ existing.id="expenses.launch_liquidity";
+ expense.revision_id=createHash("sha256").update(JSON.stringify(expense.snapshot)).digest("hex");
+ const after=withPrimeExpenses("spark",2026,{...doc,shared_expense_input:expense},calendar)!;
+ assert.equal(byId(after,"expenses.other").components!.filter(c=>c.id===existing.id).length,1);
+ assert.equal(byId(after,existing.id).values["2026-01"].status,"available");
+ assert.equal(byId(after,existing.id).values["2026-01"].source_ref,expense.revision_id);
 });

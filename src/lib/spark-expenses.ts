@@ -122,8 +122,9 @@ export function withPrimeExpenses(prime: Prime, year: number, input: FinancialSt
   // source coverage and sign, including expense credits on cash returns.
   const launch = prime === "spark" && input?.policy_version === sparkReviewPolicy
     ? input.lines.find(l=>l.id === "expenses.launch_liquidity") : undefined;
-  if (launch && !data.lines.some(l=>l.id === launch.id)) data.lines.push({id:launch.id,label:launch.label,parent:"expenses.other",source_row:26,
-    values:Object.fromEntries(months.map(m=>[m,metricAmount(launch.values[m])]))});
+  const additionalLaunch = launch && !data.lines.some(l=>l.id === launch.id) ? launch : undefined;
+  if (additionalLaunch) data.lines.push({id:additionalLaunch.id,label:additionalLaunch.label,parent:"expenses.other",source_row:26,
+    values:Object.fromEntries(months.map(m=>[m,metricAmount(additionalLaunch.values[m])]))});
   check(data.prime===prime,"expense snapshot perimeter differs");
   check(!input?.dashboard_composition, "composition requires the original API input");
   check(!input || (input.prime === prime && input.year === year), "API input perimeter differs");
@@ -158,7 +159,7 @@ export function withPrimeExpenses(prime: Prime, year: number, input: FinancialSt
       }
       const end = new Date(Date.UTC(2026, Number(p.key.slice(5)), 0)).toISOString().slice(0, 10);
       const value = source.values[p.key];
-      if (launch && source.id === launch.id) return [p.key, structuredClone(launch.values[p.key])];
+      if (additionalLaunch && source.id === additionalLaunch.id) return [p.key, structuredClone(additionalLaunch.values[p.key])];
       if (contributor && source.id === contributor.id && p.expected_cutoff && p.expected_cutoff >= end)
         return [p.key, structuredClone(contributor.values[p.key])];
       if (value == null || !p.expected_cutoff || p.expected_cutoff < end) return [p.key, emptyMetric(false, value == null ? "expense_not_provided" : "monthly_expense_after_selected_cutoff")];
