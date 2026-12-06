@@ -27,7 +27,7 @@ import { ArchiveIncome } from "./archive-income";
 import { OffchainAccruals } from "./offchain-accruals";
 import { IncomeStatement } from "./income-statement";
 import { ReportingRefresh } from "./reporting-refresh";
-import { annualReports, portfolioReports } from "@/lib/report-data";
+import { portfolioReports } from "@/lib/report-data";
 import {
   API_DOC_URL,
   individualScope,
@@ -101,15 +101,11 @@ export async function PrimeDashboard({
   const month = chooseMonth(months, param(search, "month"));
   const title = scopeTitle(prime, scope);
   const cashFlow = cashView && (prime === "spark" || entityPrime(prime)) && year === 2026 ? await cashFlowReport(prime,year) : null;
-  // Financial components are independent of the unclassified source schedule.
-  const annual =
-    view === "income" && scope === "individual"
-      ? await annualReports(prime, year)
-      : [];
-  const fromAnnual = annual.find((r) => r.month.key === month.key);
-  const portfolios = cashView || balanceView || marginView ? [] : fromAnnual
-    ? [{ prime, ...fromAnnual }]
-    : await portfolioReports(prime, scope, month);
+  // Only the legacy positions view displays source portfolios. Income uses the
+  // annual statement API; the hidden sources card must not trigger extra reads.
+  const portfolios = view === "positions"
+    ? await portfolioReports(prime, scope, month)
+    : [];
   const apiFinancial =
     scope === "individual" && view === "income"
       ? await financialStatements(prime, year)
@@ -539,10 +535,7 @@ export async function PrimeDashboard({
                   <span>API revenue input hash: {financial.report.dashboard_composition.api_report_hash || "Unavailable"}</span>
                 </div>
               )}
-              {(annual.length
-                ? annual.map((r) => ({ prime, ...r }))
-                : portfolios
-              )
+              {portfolios
                 .filter((p) => p.read.report)
                 .map((p) => (
                   <div className="source-row" key={`${p.prime}:${p.month.key}`}>
