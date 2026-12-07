@@ -32,6 +32,16 @@ npm run build
 npm start
 ```
 
+## Access
+
+Every page, export and API route needs the dashboard password
+(`DASHBOARD_PASSWORD`); visitors get `/login`, which sets a 30-day session
+cookie. Scripts can send the password with Basic auth (`curl -u x:$DASHBOARD_PASSWORD`).
+`/api/health` stays open for Railway's health check. In production with no
+`DASHBOARD_PASSWORD` the site answers 503; `npm run dev` without it is open.
+Ten wrong passwords in ten minutes from one address lock that address out for
+the rest of the window. Rotating the password signs everyone out.
+
 ## Live contract smoke check
 
 Run `npm run check:live` after API or dashboard contract changes. It uses the
@@ -52,7 +62,7 @@ Only reporting data is consumed, server-side:
 - `/v2/reporting/{prime}/at/{cutoff}` for exact historical month ends.
 - `/v3/reporting/statements` and `/v3/reporting/portfolio` for approved financial components and tracked allocation aggregates.
 
-`REPORTING_API_URL` defaults to `https://settle-api-production.up.railway.app`. No API key is currently required. Requests read stored publications and cannot start calculations. There are no settlement, blockchain or database dependencies. Spark’s and Grove’s approved provisional 2026 expenses additionally use a versioned local JSON snapshot; the application does not read spreadsheets at runtime.
+`REPORTING_API_URL` defaults to `https://settle-api-production.up.railway.app`. settle-api requires a token: set `SETTLE_API_TOKEN` (server-side only) and every request sends it as `Authorization: Bearer`. Requests read stored publications and cannot start calculations. There are no settlement, blockchain or database dependencies. Spark’s and Grove’s approved provisional 2026 expenses additionally use a versioned local JSON snapshot; the application does not read spreadsheets at runtime.
 
 Successful responses are validated and cached for five minutes. Failed refreshes may retain the last checked response for that exact request with a visible warning. The bounded process-local cache clears on restart. Annual source reads have at most four upstream requests in flight per prime. Combined positions read each prime independently; their dates and revisions remain separate.
 
