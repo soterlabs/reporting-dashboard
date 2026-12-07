@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { settleApiHeaders } from "@/lib/settle-api";
 export const dynamic="force-dynamic";
 export async function GET(request:Request){
   const q=new URL(request.url).searchParams;
@@ -10,7 +11,7 @@ export async function GET(request:Request){
   if(q.has("line"))params.set("line",q.get("line")!);
   const base=(process.env.REPORTING_API_URL || "https://settle-api-production.up.railway.app").replace(/\/+$/,"");
   try{
-    const response=await fetch(`${base}/v3/reporting/cash-flow/events?${params}`,{cache:"no-store",signal:AbortSignal.timeout(12000)});
+    const response=await fetch(`${base}/v3/reporting/cash-flow/events?${params}`,{cache:"no-store",headers:settleApiHeaders(),signal:AbortSignal.timeout(12000)});
     if(!response.ok)return NextResponse.json({error:"Cash-flow evidence unavailable"},{status:[404,422].includes(response.status)?response.status:503});
     const doc=await response.json();
     if(doc.schema_version!=="cash-flow-events.v1" || doc.prime!=="spark" || doc.month!==q.get("month") || doc.revision!==q.get("revision") || !Array.isArray(doc.events) || doc.events.length>limit || doc.offset!==offset || doc.limit!==limit || doc.line_id!==(q.get("line") || null) || !Number.isSafeInteger(doc.total_count) || doc.total_count<0 || !/^[a-f0-9]{64}$/.test(doc.document_hash || "") || !/^[a-f0-9]{64}$/.test(doc.evidence_hash || "") || doc.next_offset!==(offset+doc.events.length<doc.total_count ? offset+doc.events.length : null))throw new Error("Evidence identity differs");
