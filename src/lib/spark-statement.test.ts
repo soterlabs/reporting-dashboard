@@ -69,7 +69,7 @@ test("API hierarchy rejects missing metrics, duplicate IDs, orphaned parents and
   }
 });
 
-test("zero filtering uses exact amounts across elapsed months and keeps TBD, partial zero and nonzero dust", () => {
+test("zero/TBD filtering uses exact amounts and preserves nonzero dust", () => {
   const report = structuredClone(fixture);
   const key = "investment.sparklend.usdg";
   const line = report.lines.find((r: { id: string }) => r.id === key)!;
@@ -96,7 +96,7 @@ test("zero filtering uses exact amounts across elapsed months and keeps TBD, par
     value: null,
   };
   assert.ok(
-    statementLines("spark", "individual", report).some((r) => r.id === key),
+    !statementLines("spark", "individual", report).some((r) => r.id === key),
   );
   line.values["2026-10"] = {
     ...line.values["2026-10"],
@@ -104,11 +104,11 @@ test("zero filtering uses exact amounts across elapsed months and keeps TBD, par
     known_value: "0",
   };
   assert.ok(
-    statementLines("spark", "individual", report).some((r) => r.id === key),
+    !statementLines("spark", "individual", report).some((r) => r.id === key),
   );
 });
 
-test("stale source zeroes stay visible and older policy layouts cannot be replaced by optional metadata", () => {
+test("stale source zeroes are hidden and older policy layouts cannot be replaced by optional metadata", () => {
   const r = structuredClone(fixture);
   const id = "investment.sparklend.usdg";
   const line = r.lines.find((l: { id: string }) => l.id === id);
@@ -123,7 +123,7 @@ test("stale source zeroes stay visible and older policy layouts cannot be replac
     };
   r.periods[9].stale = true;
   assert.ok(
-    statementLines("spark", "individual", r).some((row) => row.id === id),
+    !statementLines("spark", "individual", r).some((row) => row.id === id),
   );
   r.policy_version = "prime-management.spark-amms.v3.7";
   r.statement_rows = [

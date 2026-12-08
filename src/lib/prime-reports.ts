@@ -1,7 +1,8 @@
 import { statementDisplayLabel } from "./statement-labels.ts";
 import { sparkStatementPolicies } from "./financial-policies.ts";
 import { sheetStatementLines } from "./statement-layout.ts";
-import type { FinancialStatement } from "./financial.ts";
+import { metricAmount, type FinancialStatement } from "./financial.ts";
+import { statementFinancialLine } from "./statement-values.ts";
 import Decimal from "decimal.js";
 import {
   amount,
@@ -179,64 +180,23 @@ export function statementLines(
     const allocationMetrics = new Set(["statement.investment_income", "statement.cost_of_capital", "statement.net_interest_income"]);
     rows = rows.filter(r => !r.metricId || !allocationMetrics.has(r.metricId) && !/^(investment|funding)\./.test(r.metricId));
   }
-  if (apiLayout && financial) {
-    if (
-      financial.source_lag_periods.length ||
-      financial.periods.some((p) => p.state !== "future" && p.stale)
-    )
-      return rows;
-    const elapsed = financial.periods.filter((p) => p.state !== "future");
-    const hidden = new Set<string>();
-    for (const row of [...rows].reverse()) {
-      if (row.kind === "section" || !row.metricId || !elapsed.length) continue;
-      const source = financial.lines.find((l) => l.id === row.metricId);
-      const children = rows.filter((r) => r.parent === row.id);
-      const applicable = elapsed.filter(p => (source?.values[p.key] as {applicability?: string} | undefined)?.applicability !== "not_applicable");
-      if (
-        source &&
-        applicable.length && applicable.every(
-          (p) =>
-            source.values[p.key]?.status === "available" &&
-            source.values[p.key].value !== null &&
-            new Decimal(source.values[p.key].value!).isZero(),
-        ) &&
-        children.every((c) => hidden.has(c.id))
-      )
-        hidden.add(row.id);
-    }
-    return rows.filter((r) => !hidden.has(r.id));
+  if (!financial) return rows;
+  const elapsed = financial.periods.filter(p => p.state !== "future");
+  if (!elapsed.length) return rows;
+  const visible = new Set<string>();
+  // Evaluate descendants first so an empty parent cannot hide a populated row.
+  for (const row of [...rows].sort((a, b) => b.level - a.level)) {
+    const line = statementFinancialLine(financial, row);
+    const cells = [...elapsed.map(p => line?.values[p.key]), line?.total];
+    const hasAmount = cells.some(cell => {
+      const value = metricAmount(cell);
+      return value !== null && !new Decimal(value).isZero();
+    });
+    if (row.kind === "section" || row.structural || hasAmount ||
+        rows.some(child => child.parent === row.id && visible.has(child.id)))
+      visible.add(row.id);
   }
-  if (!financial || financial.source_lag_periods?.length) return rows;
-  const elapsed = financial.periods.filter((p) => p.state !== "future");
-  if (!elapsed.length || elapsed.some((p) => p.stale)) return rows;
-  const hidden = new Set(
-    rows
-      .filter((row) => {
-        if (row.id !== "gains" && row.parent !== "gains") return false;
-        const source = financial.lines.find(
-          (l) => l.id === (row.id === "gains" ? "statement.gains" : row.id),
-        );
-        return (
-          source &&
-          elapsed.every((p) => {
-            const cell = source.values[p.key];
-            return (
-              cell?.status === "available" &&
-              cell.quality !== "estimate" &&
-              cell.recognition !== "unknown" &&
-              cell.basis !== "unclassified" &&
-              cell.value !== null &&
-              new Decimal(cell.value).isZero()
-            );
-          })
-        );
-      })
-      .map((row) => row.id),
-  );
-  // Unknown children remain visible even if an inconsistent parent says zero.
-  if (rows.some((row) => row.parent === "gains" && !hidden.has(row.id)))
-    hidden.delete("gains");
-  return rows.filter((row) => !hidden.has(row.id));
+  return rows.filter(row => visible.has(row.id));
 }
 
 export interface MonthReport {

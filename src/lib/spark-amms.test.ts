@@ -1,8 +1,9 @@
+import { sheetStatementLines } from "./statement-layout.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { validateStatement, metricAmount, sparkAmmIds } from "./financial.ts";
-import { statementLines, yearMonths } from "./prime-reports.ts";
+import { yearMonths } from "./prime-reports.ts";
 import { statementFinancialLine } from "./statement-values.ts";
 import { statementCsvRows } from "./financial-export.ts";
 import { sparkIncomePolicy } from "./financial-policies.ts";
@@ -15,7 +16,7 @@ const fixture = JSON.parse(
 
 test("Spark AMM monthly sources validate and render five distinct pools with their own subtotals", () => {
   const r = validateStatement(structuredClone(fixture), "spark", 2026);
-  const rows = statementLines("spark", "individual", r);
+  const rows = sheetStatementLines("spark", "individual", r);
   for (const id of sparkAmmIds) {
     const found = rows.filter((row) => row.id === id);
     assert.equal(found.length, 1);

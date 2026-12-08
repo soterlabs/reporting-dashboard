@@ -77,16 +77,12 @@ test("monthly sources populate January–August without daily publications and b
     yearMonths(2026, new Date("2027-01-10")),
     report,
   );
-  const dr = rows.find((r) => r[2] === "DR (Distribution Rewards)")!;
-  assert.equal(dr[3], financialLine(report, "dr")?.values["2026-01"].value);
-  assert.equal(dr[10], financialLine(report, "dr")?.values["2026-08"].value);
-  assert.equal(dr[12], "TBD");
-  assert.equal(dr[15], financialLine(report, "dr")!.total.known_value);
-  assert.equal(dr[19], report.selection);
-  assert.equal(
-    JSON.parse(dr[21] as string)["2026-01"],
-    report.periods[0].monthly_revision,
-  );
+  assert.equal(rows.find(r=>r[2]==="DR (Distribution Rewards)"),undefined);
+  const ar = rows.find(r=>r[2]==="AR (Agent rate)")!;
+  assert.equal(ar[3],financialLine(report,"ar")?.values["2026-01"].value);
+  assert.equal(ar[10],financialLine(report,"ar")?.values["2026-08"].value);
+  assert.equal(ar[19],report.selection);
+  assert.equal(JSON.parse(ar[21] as string)["2026-01"],report.periods[0].monthly_revision);
   assert.ok(rows.every((r) => r.length === rows[0].length));
 });
 
