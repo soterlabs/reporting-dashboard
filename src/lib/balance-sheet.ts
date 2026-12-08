@@ -1,11 +1,11 @@
-import Decimal from "decimal.js";
-import {metricAmount,metricExportValue} from "./financial.ts";
+import {nonemptyStatementRows} from "./statement-row-visibility.ts";
+import {metricExportValue} from "./financial.ts";
 import type {BalanceSheetReport} from "./balance-sheet-api.ts";
 import type {StatementLine} from "./prime-reports.ts";
-const D=Decimal;
 export function balanceSheetRows(doc:BalanceSheetReport):StatementLine[]{
- return doc.lines.filter(r=>r.kind==="section"||r.kind==="total"||!doc.periods.filter(p=>p.state!=="future").every(p=>r.values[p.key].status==="available"&&new D(r.values[p.key].value!).isZero()))
-  .map(r=>({id:r.id,label:r.label,parent:doc.lines.find(parent=>parent.id===r.parent)?.kind==="section"?undefined:r.parent||undefined,level:r.depth,kind:r.kind||undefined}));
+ const rows=doc.lines.map(r=>({id:r.id,label:r.label,parent:doc.lines.find(parent=>parent.id===r.parent)?.kind==="section"?undefined:r.parent||undefined,level:r.depth,kind:r.kind||undefined}));
+ const checks=new Set(doc.lines.filter(r=>(r as typeof r & {check?:boolean}).check===true).map(r=>r.id));
+ return nonemptyStatementRows(rows,doc.periods,row=>doc.lines.find(line=>line.id===row.id),checks);
 }
 export function balanceSheetCsv(doc:BalanceSheetReport):unknown[][]{
  return [["",...doc.periods.map(p=>p.key),"Latest","Row ID","Report hash","Selection","Source revisions","Monthly coverage","Monthly quality","Actual closing cutoffs UTC","Monthly metric source references","Latest coverage","Latest quality","Latest cutoff UTC"],

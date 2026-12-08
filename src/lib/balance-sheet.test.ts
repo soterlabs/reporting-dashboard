@@ -31,7 +31,7 @@ test("latest stock exports use the most recent period rather than annual sums; s
  const row=csv.find(r=>r[14]==='cash')!;
  assert.equal(row[13],metricAmount(cash.values['2026-11']));
  assert.ok(csv.find(r=>r[14]==='assets')!.slice(1,14).every(v=>v===''));
- assert.ok(csv.find(r=>r[14]==='sky_debt')!.slice(1,12).every(v=>v==='TBD'));
+ assert.ok(!csv.some(r=>r[14]==='sky_debt')); // Entirely TBD: hidden, not converted to zero.
  const layout=balanceSheetRows(d),collapsed=collapsedStatementGroups(layout),visible=visibleStatementLines(layout,collapsed);
  assert.ok(visible.some(r=>r.id==='allocations'));
  assert.ok(!visible.some(r=>r.id==='position.S1'));
@@ -48,13 +48,16 @@ test("hashes, cross-month amounts, invalid subtotal and summed stocks fail close
  const source=fixture();source.lines.find(r=>r.id==='position.S1')!.values['2026-10'].source_refs=Object.values(source.periods[0].sources);
  assert.throws(()=>validateBalanceSheet(rehash(source),'spark',2026),/closing cutoffs/);
 });
-test("all-zero known rows can be hidden; missing values and unknown ownership stay visible",()=>{
+test("zero/TBD-only stocks are hidden while nonzero history stays visible",()=>{
  const d=fixture();const row=d.lines.find(r=>r.id==='position.S1')!;
  for(const p of d.periods.filter(p=>p.state!=='future')) row.values[p.key]={...row.values[p.key],value:'0',known_value:null,status:'available'};
+ row.total={...row.total,value:'0',known_value:null,status:'available'};
  assert.ok(!balanceSheetRows(d).some(r=>r.id===row.id));
  row.values['2026-01']={...row.values['2026-01'],value:null,status:'unavailable'};
+ assert.ok(!balanceSheetRows(d).some(r=>r.id===row.id));
+ assert.ok(!balanceSheetRows(d).some(r=>r.id==='sky_debt'));
+ row.values['2026-01']={...row.values['2026-01'],value:'1',status:'available'};
  assert.ok(balanceSheetRows(d).some(r=>r.id===row.id));
- assert.ok(balanceSheetRows(d).some(r=>r.id==='sky_debt'));
 });
 
 test("a pinned cutoff needs a real source and canonical date",()=>{
