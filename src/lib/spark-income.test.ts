@@ -22,6 +22,7 @@ function gain(doc: FinancialStatement, value = "0") {
     value: p.state === "future" ? null : value, known_value: null,
     recognition: "accrual", basis: "supported_price_revaluation", reason: null,
   };
+  row.total = {...row.total, value, known_value:null, status:"available"};
   doc.lines.push(row);
   return row;
 }
@@ -40,34 +41,25 @@ test("Spark uses SparkLend fees and reserve receipts appear only under that row"
   assert.equal(statementLines("grove", "individual").find((r) => r.id === "protocol")?.label, "Protocol fees");
 });
 
-test("only confirmed zero gain rows disappear, with unknown and future periods preserved", () => {
-  const doc = report();
-  doc.periods.forEach((p) => { p.stale = false; });
-  const row = gain(doc);
-  assert.equal(visible(doc), false);
-  const elapsed = doc.periods.filter((p) => p.state !== "future");
-  const cell = row.values[elapsed[0].key];
-  cell.value = null; cell.status = "unavailable";
-  assert.equal(visible(doc), true);
-  cell.status = "partial"; cell.known_value = "0";
-  assert.equal(visible(doc), true);
-  cell.status = "available"; cell.value = "0"; cell.known_value = null; cell.quality = "estimate";
-  assert.equal(visible(doc), true);
-  delete cell.quality;
-  cell.value = "10";
-  row.values[elapsed[1].key].value = "-10";
-  assert.equal(visible(doc), true); // A zero YTD does not erase monthly gains/losses.
+test("zero/TBD gain rows disappear while signed monthly amounts remain visible", () => {
+  const doc = report();const row=gain(doc);
+  assert.equal(visible(doc),false);
+  const elapsed=doc.periods.filter(p=>p.state!=="future");
+  const cell=row.values[elapsed[0].key];
+  cell.value=null;cell.status="unavailable";
+  assert.equal(visible(doc),false);
+  cell.status="partial";cell.known_value="0";
+  assert.equal(visible(doc),false);
+  cell.known_value="0.001";
+  assert.equal(visible(doc),true);
+  cell.status="available";cell.value="10";cell.known_value=null;
+  row.values[elapsed[1].key].value="-10";
+  assert.equal(visible(doc),true);
 });
-
-test("stale and lagging zero evidence stays visible", () => {
-  const doc = report();
-  doc.periods.forEach((p) => { p.stale = false; });
-  gain(doc);
-  doc.periods[0].stale = true;
-  assert.equal(visible(doc), true);
-  doc.periods[0].stale = false;
-  doc.source_lag_periods = ["2026-10-26"];
-  assert.equal(visible(doc), true);
+test("stale or lagging zero/TBD-only rows also disappear",()=>{
+ const doc=report();gain(doc);doc.periods[0].stale=true;
+ assert.equal(visible(doc),false);doc.source_lag_periods=["2026-10-26"];
+ assert.equal(visible(doc),false);
 });
 
 test("the real Spark v3.6 projection passes source and derived-subtotal validation", () => {
@@ -78,7 +70,7 @@ test("the real Spark v3.6 projection passes source and derived-subtotal validati
   assert.equal(financialLine(doc, "protocol")?.values["2026-10"].status, "partial");
   const rows = statementLines("spark", "individual", doc);
   for (const token of ["rlusd", "usdg"]) {
-    assert.equal(rows.find((row) => row.id === `fees.sparklend.${token}`)?.parent, "protocol");
+    assert.equal(rows.find((row) => row.id === `fees.sparklend.${token}`), undefined); // Zero/TBD-only reserve row.
     assert.equal(financialLine(doc, `fees.sparklend.${token}`)?.values["2026-10"].value, null);
   }
   const broken = structuredClone(doc);

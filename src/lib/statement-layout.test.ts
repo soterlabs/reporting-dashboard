@@ -1,9 +1,9 @@
+import { sheetStatementLines } from "./statement-layout.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import Decimal from "decimal.js";
 import {
-  statementLines,
   collapsedStatementGroups,
   yearMonths,
 } from "./prime-reports.ts";
@@ -20,7 +20,7 @@ const fixture = (file: string): FinancialStatement =>
     readFileSync(new URL(`./fixtures/${file}`, import.meta.url), "utf8"),
   );
 
-test("every prime has a stable tree, ordered parents and matching indentation with or without API data", () => {
+test("every prime catalog has a stable tree, ordered parents and matching indentation with or without API data", () => {
   for (const prime of PRIMES) {
     const report = fixture(
       prime === "spark"
@@ -31,7 +31,7 @@ test("every prime has a stable tree, ordered parents and matching indentation wi
     );
     report.prime = prime;
     for (const doc of [undefined, report]) {
-      const rows = statementLines(prime, "individual", doc);
+      const rows = sheetStatementLines(prime, "individual", doc);
       assert.equal(new Set(rows.map((r) => r.id)).size, rows.length);
       for (const [i, r] of rows.entries())
         if (r.parent) {
@@ -59,7 +59,7 @@ test("every prime has a stable tree, ordered parents and matching indentation wi
 test("Spark sheet members stay present and native business returns do not duplicate venue leaves", () => {
   const report = fixture("spark-fees-statement.json");
   const before = JSON.stringify(report);
-  const rows = statementLines("spark", "individual", report);
+  const rows = sheetStatementLines("spark", "individual", report);
   for (const label of [
     "SparkLend fees",
     "WETH market",
@@ -110,7 +110,7 @@ test("Spark sheet members stay present and native business returns do not duplic
 
 test("Grove RWA vaults include GACLO once, preserve published income and show unsupported members as missing", () => {
   const report = fixture("grove-archive-statement.json");
-  const rows = statementLines("grove", "individual", report);
+  const rows = sheetStatementLines("grove", "individual", report);
   const group = rows.find((r) => r.id === "statement.family.rwa_funds")!;
   assert.equal(group.label, "RWA vaults");
   for (const id of [

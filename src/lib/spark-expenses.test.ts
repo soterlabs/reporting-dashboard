@@ -224,7 +224,7 @@ test("Grove fallback and source-native layout keep provisional staff rows and ma
  const report=withSparkExpenses("grove",2026,source,calendar)!;
  const rows=statementLines("grove","individual",report);
  assert.equal(rows.find(row=>row.id==="expenses.compensation.engineering")?.parent,"expenses.compensation");
- assert.ok(rows.some(row=>row.id==="net-revenue"));
+ assert.ok(!rows.some(row=>row.id==="net-revenue")); // No populated source metric for this fallback row.
  for(let m=1;m<=10;m++){
   const month=`2026-${String(m).padStart(2,"0")}`;
   const cost=line(report,"expenses.total").values[month];
@@ -232,6 +232,7 @@ test("Grove fallback and source-native layout keep provisional staff rows and ma
   assert.equal(metricAmount(line(report,"dashboard.net_income").values[month]),new D(2000000).minus(metricAmount(cost)!).toString());
  }
  const fallback=withSparkExpenses("grove",2026,null,calendar)!;
- assert.equal(statementLines("grove","individual",fallback).find(row=>row.id==="net-income")?.metricId,"dashboard.net_income");
+ assert.equal(statementLines("grove","individual",fallback).find(row=>row.id==="net-income"),undefined); // Entirely TBD without revenue.
+ assert.ok(line(fallback,"dashboard.net_income"));
  assert.equal(line(fallback,"expenses.total").values["2026-10"].quality,"estimate");
 });

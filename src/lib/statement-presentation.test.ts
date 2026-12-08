@@ -1,3 +1,4 @@
+import { sheetStatementLines } from "./statement-layout.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -77,7 +78,7 @@ test("month headers show only MTD for a partial publication", () => {
 test("new policy puts allocation-linked rewards under allocation income exactly once and keeps both reward families collapsed", () => {
   const report = validateStatement(input, "grove", 2026);
   assert.equal(report.policy_version, allocationRewardsPolicy);
-  const rows = statementLines("grove", "individual", report);
+  const rows = sheetStatementLines("grove", "individual", report);
   const group = rows.find(
     (row) => row.id === "statement.family.allocation_rewards",
   )!;
