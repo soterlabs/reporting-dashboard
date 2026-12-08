@@ -4,7 +4,7 @@ import Decimal from "decimal.js";
 import type {Prime} from "./reporting.ts";
 import type {Metric} from "./financial.ts";
 
-export const ENTITY_PRIMES = ["grove", "skybase", "keel", "osero"] as const;
+export const ENTITY_PRIMES = ["grove", "skybase", "keel", "osero", "obex"] as const;
 export type EntityPolicy = `${(typeof ENTITY_PRIMES)[number]}-entity.events.v1`;
 export const entityPrime = (prime:Prime) => (ENTITY_PRIMES as readonly string[]).includes(prime);
 export const entityPolicy = (prime:Prime) => `${prime}-entity.events.v1`;
