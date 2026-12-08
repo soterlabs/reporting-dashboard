@@ -1,9 +1,10 @@
 import { statementDisplayLabel } from "./statement-labels.ts";
 import { sparkStatementPolicies } from "./financial-policies.ts";
 import { sheetStatementLines } from "./statement-layout.ts";
-import { metricAmount, type FinancialStatement } from "./financial.ts";
+import type { FinancialStatement } from "./financial.ts";
 import { statementFinancialLine } from "./statement-values.ts";
 import Decimal from "decimal.js";
+import { nonemptyStatementRows } from "./statement-row-visibility.ts";
 import {
   amount,
   accruedIncome,
@@ -181,22 +182,7 @@ export function statementLines(
     rows = rows.filter(r => !r.metricId || !allocationMetrics.has(r.metricId) && !/^(investment|funding)\./.test(r.metricId));
   }
   if (!financial) return rows;
-  const elapsed = financial.periods.filter(p => p.state !== "future");
-  if (!elapsed.length) return rows;
-  const visible = new Set<string>();
-  // Evaluate descendants first so an empty parent cannot hide a populated row.
-  for (const row of [...rows].sort((a, b) => b.level - a.level)) {
-    const line = statementFinancialLine(financial, row);
-    const cells = [...elapsed.map(p => line?.values[p.key]), line?.total];
-    const hasAmount = cells.some(cell => {
-      const value = metricAmount(cell);
-      return value !== null && !new Decimal(value).isZero();
-    });
-    if (row.kind === "section" || row.structural || hasAmount ||
-        rows.some(child => child.parent === row.id && visible.has(child.id)))
-      visible.add(row.id);
-  }
-  return rows.filter(row => visible.has(row.id));
+  return nonemptyStatementRows(rows, financial.periods, row => statementFinancialLine(financial, row));
 }
 
 export interface MonthReport {

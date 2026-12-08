@@ -2,6 +2,7 @@
 import { statementDisplayLabel } from "@/lib/statement-labels";
 import { useState, type CSSProperties } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
+import { cashFlowStatementRows } from "@/lib/cash-flow-rows";
 import { cashFlowLayout } from "@/lib/cash-flow";
 import type { CashFlowReport } from "@/lib/cash-flow-api";
 import { collapsedStatementGroups, type Month, type StatementLine } from "@/lib/prime-reports";
@@ -16,9 +17,8 @@ import { cashReconciliationRows, cashReconciliationStatus, cashReconciliationPer
 export function CashFlowStatement({ prime, year, months, report, retained = false, message, reconciliationOnly = false }: {
   prime: Prime; year: number; months: Month[]; report?: CashFlowReport | null; retained?: boolean; message?: string | null; reconciliationOnly?: boolean;
 }) {
-  const layout: StatementLine[] = report ? report.lines.map(r=>({id:r.id,label:statementDisplayLabel(r.id,r.label),parent:r.parent || undefined,level:r.depth,kind:r.kind || undefined})) : [...cashFlowLayout(),...cashFlowLayout(true)].map(row=>({...row,label:statementDisplayLabel(row.id,row.label)}));
-  const checkIds = new Set(report ? report.lines.filter(r=>r.check).map(r=>r.id) : cashFlowLayout(true).map(r=>r.id));
-  const rows=layout.filter(r=>!checkIds.has(r.id)), groups=collapsedStatementGroups(rows);
+  const rows: StatementLine[] = report ? cashFlowStatementRows(report) : cashFlowLayout().map(row=>({...row,label:statementDisplayLabel(row.id,row.label)}));
+  const groups=collapsedStatementGroups(rows);
   const [expanded,setExpanded]=useState<Set<string>>(()=>new Set());
   const title=name(prime);
   const calendar=months.map(m=>{const p=report?.periods.find(p=>p.key===m.key);return p ? {...m,state:p.state,cutoff:p.actual_cutoff} : m;});

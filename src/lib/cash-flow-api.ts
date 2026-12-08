@@ -1,5 +1,6 @@
 import {validateEntityReport,entityPrime,type EntityPolicy} from "./entity-report.ts";
 import { statementDisplayLabel } from "./statement-labels.ts";
+import {cashFlowStatementRows} from "./cash-flow-rows.ts";
 // Server-side validation of the stored cash-flow API contract. Workbook values
 // are not substituted when the API is absent; legacy exports remain separate.
 import { createHash } from "node:crypto";
@@ -140,6 +141,7 @@ export function validateCashFlow(value: unknown, prime: Prime, year: number, rev
 }
 
 export function cashFlowApiCsv(doc: CashFlowReport): unknown[][] {
+  const visible=new Set(cashFlowStatementRows(doc,true).map(row=>row.id));
   return [["Line item",...doc.periods.map(p=>p.key),"YTD","Row ID","Parent row ID","Depth","Section","Report hash","Selection","Monthly coverage","Sources","Monthly quality","Monthly source references"],
-    ...doc.lines.map(row=>[statementDisplayLabel(row.id,row.label),...doc.periods.map(p=>row.kind==="section" ? "" : p.state==="future" ? "—" : metricExportValue(row.values[p.key])),row.kind==="section" ? "" : metricExportValue(row.total),row.id,row.parent || "",row.depth,row.check ? "Reconciliation" : "Statement",doc.report_hash,doc.selection,JSON.stringify(Object.fromEntries(doc.periods.map(p=>[p.key,row.values[p.key].status]))),JSON.stringify(doc.source_manifest),JSON.stringify(Object.fromEntries(doc.periods.map(p=>[p.key,row.values[p.key].quality]))),JSON.stringify(Object.fromEntries(doc.periods.map(p=>[p.key,row.values[p.key].source_ref || null])))])];
+    ...doc.lines.filter(row=>visible.has(row.id)).map(row=>[statementDisplayLabel(row.id,row.label),...doc.periods.map(p=>row.kind==="section" ? "" : p.state==="future" ? "—" : metricExportValue(row.values[p.key])),row.kind==="section" ? "" : metricExportValue(row.total),row.id,row.parent || "",row.depth,row.check ? "Reconciliation" : "Statement",doc.report_hash,doc.selection,JSON.stringify(Object.fromEntries(doc.periods.map(p=>[p.key,row.values[p.key].status]))),JSON.stringify(doc.source_manifest),JSON.stringify(Object.fromEntries(doc.periods.map(p=>[p.key,row.values[p.key].quality]))),JSON.stringify(Object.fromEntries(doc.periods.map(p=>[p.key,row.values[p.key].source_ref || null])))])];
 }
