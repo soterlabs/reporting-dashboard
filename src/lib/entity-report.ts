@@ -19,7 +19,7 @@ function canonical(v:unknown):string {
 export const entityHash=(value:unknown)=>createHash("sha256").update(canonical(value)).digest("hex");
 type Period={key:string;state:"complete"|"partial"|"future";expected_cutoff:string|null;actual_cutoff:string|null;revision:string|null;stale:boolean};
 type Line={id:string;label:string;parent:string|null;depth:number;kind:string|null;aggregation:"sum"|"first"|"last"|"leaf"|"subtotal";annual_aggregation?:"sum"|"first"|"last";check:boolean;components?:{id:string;sign:1|-1}[];values:Record<string,Metric>;total:Metric};
-type Report={schema_version:string;policy_version:string;prime:Prime;year:number;as_of:string;selection:string;report_hash:string;entity_reporting:true;business_model?:"demand_only";totals_through?:string|null;periods:Period[];lines:Line[];source_manifest:Record<string,{cutoff:string;document_hash:string;code_version:string}>};
+type Report={schema_version:string;policy_version:string;prime:Prime;year:number;as_of:string;selection:string;report_hash:string;entity_reporting:true;business_model?:"demand_only";totals_through?:string|null;periods:Period[];lines:Line[];statement_rows?:{id:string;label:string;parent:string|null;depth:number;kind:string|null;metric_id:string|null}[];source_manifest:Record<string,{cutoff:string;document_hash:string;code_version:string}>};
 const amount=(c:Metric)=>c.value??c.known_value;
 function metric(c:Metric){
  const applicability=(c as Metric&{applicability?:string}).applicability;
@@ -49,6 +49,17 @@ export function validateEntityReport(input:unknown,prime:Prime,year:number,kind:
  check(Array.isArray(r.periods)&&r.periods.length===12&&Array.isArray(selected.revisions)&&selected.revisions.length===12&&Array.isArray(r.lines),"calendar/rows");
  if(kind==="income"&&r.business_model==="demand_only")check(!r.lines.some(l=>/^(investment|funding|gains)\./.test(l.id)),"demand-only perimeter");
  const byId=new Map(r.lines.map(l=>[l.id,l]));check(byId.size===r.lines.length,"duplicate row");
+ if(r.statement_rows!==undefined){
+  check(kind==="income"&&Array.isArray(r.statement_rows),"statement layout");
+  const layout=new Map(r.statement_rows.map(l=>[l.id,l]));
+  check(layout.size===r.statement_rows.length,"duplicate statement layout row");
+  for(const l of r.statement_rows){
+   check(typeof l.id==="string"&&typeof l.label==="string"&&Number.isInteger(l.depth)&&l.depth>=0&&[null,"section","subtotal","total"].includes(l.kind),"statement layout metadata");
+   check(l.kind==="section"?l.metric_id===null:typeof l.metric_id==="string"&&byId.has(l.metric_id),"statement layout metric");
+   if(l.parent)check(layout.has(l.parent)&&layout.get(l.parent)!.depth+1===l.depth,"statement layout hierarchy");
+  }
+  for(const id of ["statement.net_revenue","expenses.total","statement.net_income"])check(r.statement_rows.some(l=>l.metric_id===id),"statement layout totals");
+ }
  const required={income:["statement.net_revenue","statement.noninterest_expense","statement.net_income"],cash:["net-income","net-operating","net-investing","net-financing","net-cash-change","opening-cash","measured-cash","reconciliation-gap"],balance:["assets.total","liabilities.total","equity.total","liabilities_equity.total"]}[kind];
  check(required.every(id=>byId.has(id)),"required statement rows");
  const refs=new Set<string>();

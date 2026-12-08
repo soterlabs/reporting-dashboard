@@ -125,7 +125,7 @@ export function statementLines(
   const apiLayout =
     financial &&
     ((prime === "spark" && sparkStatementPolicies.includes(financial.policy_version)) ||
-      (financial.prime === prime && financial.dashboard_composition)) &&
+      (financial.prime === prime && (financial.dashboard_composition || financial.entity_reporting))) &&
     financial.statement_rows;
   let rows: StatementLine[] = apiLayout
     ? apiLayout.map((r) => ({
@@ -137,7 +137,7 @@ export function statementLines(
         metricId: r.metric_id || undefined,
       }))
     : sheetStatementLines(prime, scope, financial);
-  if (financial?.entity_reporting && financial.business_model === "demand_only") {
+  if (!apiLayout && financial?.entity_reporting && financial.business_model === "demand_only") {
     rows = [
       {id:"revenue",label:"Revenue",level:0,kind:"section"},
       {id:"demand",label:"Demand-side revenue",level:1,metricId:"statement.demand"},
@@ -147,7 +147,7 @@ export function statementLines(
       {id:"net-revenue",label:"Total net revenue",level:0,kind:"subtotal",metricId:"statement.net_revenue"},
     ];
   }
-  if (financial?.entity_reporting && prime === "osero") {
+  if (!apiLayout && financial?.entity_reporting && prime === "osero") {
     rows = [
       {id:"revenue",label:"Revenue",level:0,kind:"section"},
       {id:"demand",label:"Demand-side revenue",level:1,metricId:"statement.demand"},
@@ -162,7 +162,7 @@ export function statementLines(
       {id:"net-revenue",label:"Total net revenue",level:0,kind:"subtotal",metricId:"statement.net_revenue"},
     ];
   }
-  if (financial?.entity_reporting) {
+  if (!apiLayout && financial?.entity_reporting) {
     const expenseStart=rows.findIndex(r=>r.id==="expenses");
     rows=expenseStart>=0?rows.slice(0,expenseStart):rows.filter(r=>r.id!=="net-income");
     rows.push({id:"expenses",label:"Expenses",level:0,kind:"section"});
