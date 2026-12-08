@@ -185,9 +185,10 @@ export function statementLines(
       if (row.kind === "section" || !row.metricId || !elapsed.length) continue;
       const source = financial.lines.find((l) => l.id === row.metricId);
       const children = rows.filter((r) => r.parent === row.id);
+      const applicable = elapsed.filter(p => (source?.values[p.key] as {applicability?: string} | undefined)?.applicability !== "not_applicable");
       if (
         source &&
-        elapsed.every(
+        applicable.length && applicable.every(
           (p) =>
             source.values[p.key]?.status === "available" &&
             source.values[p.key].value !== null &&
