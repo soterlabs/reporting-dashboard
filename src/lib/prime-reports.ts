@@ -173,6 +173,12 @@ export function statementLines(
     rows.push({id:"noninterest-expense",label:"Total noninterest expense",level:0,kind:"subtotal",metricId:"expenses.total"},
       {id:"net-income",label:"Net income",level:0,kind:"total",metricId:"statement.net_income"});
   }
+  if (apiLayout && financial?.business_model === "demand_only") {
+    // These are outside the configured business model, even if unrelated
+    // periods are stale. A missing allocation publication is not expected.
+    const allocationMetrics = new Set(["statement.investment_income", "statement.cost_of_capital", "statement.net_interest_income"]);
+    rows = rows.filter(r => !r.metricId || !allocationMetrics.has(r.metricId) && !/^(investment|funding)\./.test(r.metricId));
+  }
   if (apiLayout && financial) {
     if (
       financial.source_lag_periods.length ||
