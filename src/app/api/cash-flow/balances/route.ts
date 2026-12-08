@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { settleApiHeaders } from "@/lib/settle-api";
 export const dynamic="force-dynamic";
 export async function GET(request:Request){
   const q=new URL(request.url).searchParams;
@@ -6,7 +7,7 @@ export async function GET(request:Request){
   const params=new URLSearchParams({prime:"spark",month:q.get("month")!,revision:q.get("revision")!});
   const base=(process.env.REPORTING_API_URL || "https://settle-api-production.up.railway.app").replace(/\/+$/,"");
   try{
-    const response=await fetch(`${base}/v3/reporting/cash-flow/balances?${params}`,{cache:"no-store",signal:AbortSignal.timeout(12000)});
+    const response=await fetch(`${base}/v3/reporting/cash-flow/balances?${params}`,{cache:"no-store",headers:settleApiHeaders(),signal:AbortSignal.timeout(12000)});
     if(!response.ok)return NextResponse.json({error:"Cash-flow balances unavailable"},{status:response.status===404?404:503});
     const doc=await response.json();
     if(doc.schema_version!=="cash-flow-balances.v1" || doc.prime!=="spark" || doc.month!==q.get("month") || doc.revision!==q.get("revision") || !/^[a-f0-9]{64}$/.test(doc.document_hash || "") || !doc.balance_witnesses || typeof doc.balance_witnesses!=="object")throw new Error("Balance identity differs");

@@ -165,3 +165,19 @@ test("live Spark reads opt into reviewed policies while retained reads preserve 
  assert.equal(calls.at(-1)!.searchParams.has("review"),false);
  assert.equal(calls.at(-1)!.searchParams.get("revision"),"retained-selection");
 });
+
+test("reporting reads send the settle-api token", async (t) => {
+  const seen: (string | null)[] = [];
+  t.mock.method(globalThis, "fetch", async (_url: string, init?: RequestInit) => {
+    seen.push(new Headers(init?.headers).get("authorization"));
+    return Response.json(statement);
+  });
+  process.env.SETTLE_API_TOKEN = "tok";
+  try {
+    await financialStatements("obex", 2027, "token-check");
+  } finally {
+    delete process.env.SETTLE_API_TOKEN;
+  }
+  assert.ok(seen.length > 0);
+  assert.ok(seen.every((h) => h === "Bearer tok"));
+});

@@ -9,6 +9,7 @@ import {
   type FinancialRead,
 } from "./financial.ts";
 import { validateReport, type Prime, type ReadResult } from "./reporting.ts";
+import { settleApiHeaders } from "./settle-api.ts";
 
 const BASE = (
   process.env.REPORTING_API_URL ||
@@ -48,7 +49,7 @@ async function read(path: string, validate: (v: unknown) => unknown) {
       const response = await fetch(`${BASE}${path}`, {
         signal: AbortSignal.timeout(12000),
         cache: "no-store",
-        headers: { Accept: "application/json" },
+        headers: settleApiHeaders({ Accept: "application/json" }),
       });
       if (!response.ok) throw new Error(errorMessage(response.status));
       const value = validate(await response.json());
