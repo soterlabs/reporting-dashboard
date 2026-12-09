@@ -4,11 +4,13 @@ import {gunzipSync} from "node:zlib";
 import test from "node:test";
 import Decimal from "decimal.js";
 import {validateBalanceSheet,balanceSheetHash,type BalanceSheetReport} from "./balance-sheet-api.ts";
-import {balanceSheetRows,balanceSheetCsv} from "./balance-sheet.ts";
+import {balanceSheetRows,balanceSheetCsv,comparableBalanceSheet} from "./balance-sheet.ts";
 import {metricAmount} from "./financial.ts";
 import {collapsedStatementGroups} from "./prime-reports.ts";
 import {visibleStatementLines} from "./statement-layout.ts";
 const fixture=():BalanceSheetReport=>JSON.parse(gunzipSync(readFileSync(new URL('./fixtures/spark-balance-sheet.json.gz',import.meta.url))).toString());
+const memoFixture=():BalanceSheetReport=>JSON.parse(gunzipSync(readFileSync(new URL('./fixtures/spark-opening-equity-december.json.gz',import.meta.url))).toString());
+const entityFixture=():BalanceSheetReport=>JSON.parse(gunzipSync(readFileSync(new URL('./fixtures/grove-reference-balance.json.gz',import.meta.url))).toString());
 const rehash=(d:BalanceSheetReport)=>{const{report_hash,...body}=d;d.report_hash=balanceSheetHash(body);return d;};
 test("real stored Spark stocks validate, stay separate from flows and preserve partial liabilities and equity",()=>{
  const d=validateBalanceSheet(fixture(),"spark",2026);
@@ -96,4 +98,35 @@ test("chain-stock v2 publications fill missing venues, debt, and cross-chain sav
  const csv=balanceSheetCsv(d);
  assert.equal(csv.find(row=>row[14]==='position.S72')![10],cell('position.S72').value);
  assert.equal(validateBalanceSheet(fixture(),'spark',2026).policy_version,'spark-balance-sheet.closing-stocks.v1');
+});
+test("the Spark-only Sky-debt memo is dropped and a missing residual row is derived from published totals",()=>{
+ const raw=memoFixture(),before=JSON.stringify(raw),d=validateBalanceSheet(raw,"spark",2026);
+ const rows=balanceSheetRows(d),csv=balanceSheetCsv(d);
+ for(const id of ["sky_debt_memo","sky_debt_gross","sky_debt_sde"]){
+  assert.ok(!rows.some(r=>r.id===id),`${id} must not render`);
+  assert.ok(!csv.some(r=>r[14]===id),`${id} must not export`);
+ }
+ assert.ok(rows.some(r=>r.id==="sky_debt")); // The "Debt to Sky" liability itself stays.
+ const gap=comparableBalanceSheet(d).lines.find(l=>l.id==="balance-gap")!;
+ assert.equal(gap.label,"Total assets less total liabilities and equity");
+ assert.equal(gap.depth,0);
+ assert.equal((gap as typeof gap & {check?:boolean}).check,true); // Same keep-visible convention as entity publications.
+ const assets=d.lines.find(l=>l.id==="total_assets")!,liabilitiesEquity=d.lines.find(l=>l.id==="liabilities_equity")!;
+ const month="2026-12"; assert.equal(d.periods.filter(p=>p.state!=="future").at(-1)!.key,month); // Latest elapsed period.
+ const exact=Decimal.clone({precision:1000}),expected=new exact(metricAmount(assets.values[month])!).minus(new exact(metricAmount(liabilitiesEquity.values[month])!)).toString(); // Exact subtraction, matching the derivation.
+ assert.equal(metricAmount(gap.values[month]),expected);
+ assert.equal(gap.values[month].status,"partial"); // Partial totals stay partial, never silently zeroed.
+ assert.equal(gap.values[month].value,null);
+ assert.deepEqual(gap.total,gap.values[month]); // Latest stock, not an annual sum.
+ assert.equal(csv.find(r=>r[14]==="balance-gap")![13],expected);
+ assert.equal(JSON.stringify(raw),before); // The source document is never modified.
+});
+test("entity residual rows pass through untouched instead of being re-derived",()=>{
+ const raw=entityFixture(),before=JSON.stringify(raw),d=validateBalanceSheet(raw,"grove",2026);
+ const comparable=comparableBalanceSheet(d);
+ assert.equal(comparable.lines.filter(l=>l.id==="balance-gap").length,1);
+ assert.deepEqual(comparable.lines.map(l=>l.id),d.lines.map(l=>l.id));
+ assert.ok(comparable.lines.find(l=>l.id==="balance-gap")===d.lines.find(l=>l.id==="balance-gap"));
+ assert.ok(balanceSheetRows(d).some(r=>r.id==="balance-gap"));
+ assert.equal(JSON.stringify(raw),before);
 });
