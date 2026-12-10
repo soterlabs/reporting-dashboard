@@ -26,7 +26,7 @@ function equalDigest(a: string, b: string) {
 }
 
 function configured(scope: AccessScope, key: Buffer) {
-  const variable = scope === "all" ? "ALL_PRIME_PWD" : `${scope.toUpperCase()}_PWD`;
+  const variable = scope === "all" ? "ALL_PRIMES_PWD" : `${scope.toUpperCase()}_PWD`;
   const password = process.env[variable];
   return !!password && equalDigest(digest(key, `credential:${scope}:${password}`), PASSWORD_VERIFIERS[scope]);
 }
