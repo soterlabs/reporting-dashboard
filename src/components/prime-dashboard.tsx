@@ -98,9 +98,9 @@ export async function PrimeDashboard({
     scope === "individual" && view === "income"
       ? await financialStatements(prime, year)
       : null;
-  const financial = apiFinancial
+  const financial = apiFinancial?.report?.shared_expense_input
     ? { ...apiFinancial, report: withPrimeExpenses(prime, year, apiFinancial.report, months, undefined, undefined, expenseReportingCutoff(prime, apiFinancial.report)) || null }
-    : null;
+    : apiFinancial;
   const sourcePortfolio = portfolios[0];
   const positionFinancial =
     scope === "individual" && view === "positions" && month.cutoff
@@ -269,7 +269,7 @@ export async function PrimeDashboard({
               A newer source correction is awaiting financial publication.
             </p>
           )}
-          <FinancialLegend />
+          <FinancialLegend coverage={view === "income"} />
           {marginView ? <MarginsStatement report={margins?.report} months={months} message={margins?.message} retained={margins?.retained}/> : balanceView ? <BalanceSheetStatement key={`balance-sheet:${prime}:${year}`} months={months} report={balanceSheet?.report} retained={balanceSheet?.retained} message={balanceSheet?.message}/> : view === "reconciliation" ? <CashFlowStatement reconciliationOnly key={`reconciliation:${prime}:${year}`} prime={prime} year={year} months={months} report={cashFlow?.report} retained={cashFlow?.retained} message={cashFlow?.message} /> : view === "cash-flow" ? <CashFlowStatement key={`cash-flow:${prime}:${year}`} prime={prime} year={year} months={months} report={cashFlow?.report} retained={cashFlow?.retained} message={cashFlow?.message} /> : view === "income" ? (
             <>
               <IncomeStatement

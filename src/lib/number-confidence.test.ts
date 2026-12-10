@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   numberConfidence,
+  numberMarkers,
   venueEvidence,
   warehouseUncertainty,
   statementUncertainty,
@@ -22,6 +23,20 @@ const fixture = JSON.parse(
     "utf8",
   ),
 ) as FinancialStatement;
+
+test("incomplete and estimate markers follow the metric independently", () => {
+  const check = (status: Evidence["status"], quality: Evidence["quality"], value: string | null, future = false) =>
+    numberMarkers(value, { status, quality }, future);
+  assert.deepEqual(check("partial", "supported", "0"), { incomplete: true, estimated: false });
+  assert.deepEqual(check("partial", "estimate", "-5"), { incomplete: true, estimated: true });
+  assert.deepEqual(check("available", "estimate", "5"), { incomplete: false, estimated: true });
+  assert.deepEqual(check("available", "supported", "5"), { incomplete: false, estimated: false });
+  for (const result of [check("partial", "estimate", null), check("unavailable", "estimate", null),
+    check("future", "estimate", "5"), check("partial", "estimate", "5", true),
+    numberMarkers("0")]) {
+    assert.deepEqual(result, { incomplete: false, estimated: false });
+  }
+});
 
 test("supported accrued income and earned returns are green, regardless of sign or zero", () => {
   for (const value of ["0", "100.50", "-100.50"]) {

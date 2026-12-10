@@ -20,6 +20,19 @@ export interface ConfidenceContext {
   uncertainReason?: string | null;
 }
 
+export function numberMarkers(
+  value: string | null | undefined,
+  evidence?: Evidence | null,
+  future?: boolean,
+) {
+  const numeric = value != null && !future && evidence?.status !== "future" &&
+    evidence?.status !== "unavailable" && evidence?.applicability !== "not_applicable";
+  return {
+    incomplete: numeric && evidence?.status === "partial",
+    estimated: numeric && evidence?.quality === "estimate",
+  };
+}
+
 // Recognition is an explicit whitelist. "existing", a venue label, a positive
 // balance or an available publication never establish an income basis.
 export function numberConfidence(

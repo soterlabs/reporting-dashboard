@@ -336,9 +336,9 @@ export async function GET(request: Request) {
       return Response.json({error:"Selected expense revision unavailable"},{status:503});
     let statement = financial?.report;
     // Old saved API-only exports have no expense revision and stay API-only.
-    // New screen downloads pin both their API input (including absence) and
-    // their immutable local expense snapshot.
-    if (expenseRevision || !selected) {
+    // Explicit legacy selections still reproduce their pinned expense snapshot.
+    // Current downloads use the expense input supplied by the reporting API.
+    if (expenseRevision || (!selected && statement?.shared_expense_input)) {
       try {
         if (expenseAsOf && statement && expenseAsOf !== statement.as_of)
           throw new Error("Financial and expense cutoffs differ");
