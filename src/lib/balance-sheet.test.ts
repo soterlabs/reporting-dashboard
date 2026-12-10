@@ -130,3 +130,23 @@ test("entity residual rows pass through untouched instead of being re-derived",(
  assert.ok(balanceSheetRows(d).some(r=>r.id==="balance-gap"));
  assert.equal(JSON.stringify(raw),before);
 });
+
+test("the derived residual and its CSV retain estimate quality and both totals' source references",()=>{
+ const report=validateBalanceSheet(fixture(),"spark",2026);
+ const month="2026-10";
+ const assets=report.lines.find(row=>row.id==="total_assets")!.values[month];
+ const liabilitiesAndEquity=report.lines.find(row=>row.id==="liabilities_equity")!.values[month];
+ assert.equal(assets.quality,"supported");
+ assert.equal(liabilitiesAndEquity.quality,"estimate");
+
+ const gap=comparableBalanceSheet(report).lines.find(row=>row.id==="balance-gap")!;
+ const refs=[...new Set([...assets.source_refs!,...liabilitiesAndEquity.source_refs!])];
+ assert.equal(gap.values[month].quality,"estimate");
+ assert.deepEqual(gap.values[month].source_refs,refs);
+ assert.equal(gap.total.quality,"estimate");
+
+ const [header,...rows]=balanceSheetCsv(report);
+ const csvGap=rows.find(row=>row[header.indexOf("Row ID")]==="balance-gap")!;
+ assert.equal(JSON.parse(String(csvGap[header.indexOf("Monthly quality")]))[month],"estimate");
+ assert.deepEqual(JSON.parse(String(csvGap[header.indexOf("Monthly metric source references")]))[month],refs);
+});

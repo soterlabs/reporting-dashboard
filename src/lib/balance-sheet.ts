@@ -6,7 +6,17 @@ import type {StatementLine} from "./prime-reports.ts";
 const D=Decimal.clone({precision:1000}); // Residual subtraction stays exact at any published precision.
 const GAP="balance-gap",MEMO="sky_debt_memo";
 type Line=BalanceSheetReport["lines"][number]&{check?:boolean};
-const residual=(status:Metric["status"],value:string|null=null,known:string|null=null):Metric=>({status,value,known_value:known,unit:"USD",recognition:"closing_balance",basis:"derived_from_published_totals",reason:null,source_paths:[],source_refs:[],quality:"supported"});
+function residual(
+ status:Metric["status"], value:string|null=null, known:string|null=null, inputs:Metric[]=[],
+):Metric{
+ return {
+  status, value, known_value:known, unit:"USD", recognition:"closing_balance",
+  basis:"derived_from_published_totals", reason:null,
+  source_paths:[...new Set(inputs.flatMap(input=>input.source_paths))],
+  source_refs:[...new Set(inputs.flatMap(input=>input.source_refs??[]))],
+  quality:inputs.some(input=>input.quality==="estimate")?"estimate":"supported",
+ };
+}
 
 // Presentation-only comparability between the two producer contracts. The
 // Spark-only Sky-debt memo just clarifies the "Debt to Sky" row and no other
@@ -28,11 +38,15 @@ export function comparableBalanceSheet(report:BalanceSheetReport):BalanceSheetRe
  if(!assets||!liabilitiesEquity)return{...report,lines};
  const values:Record<string,Metric>={};
  for(const p of report.periods){
-  const a=metricAmount(assets.values[p.key]),b=metricAmount(liabilitiesEquity.values[p.key]);
+  const assetTotal=assets.values[p.key], liabilityAndEquityTotal=liabilitiesEquity.values[p.key];
+  const a=metricAmount(assetTotal),b=metricAmount(liabilityAndEquityTotal);
   if(p.state==="future"||a===null||b===null)values[p.key]=residual(p.state==="future"?"future":"unavailable");
   else{
-   const difference=new D(a).minus(new D(b)).toString(),partial=assets.values[p.key].status==="partial"||liabilitiesEquity.values[p.key].status==="partial";
-   values[p.key]=residual(partial?"partial":"available",partial?null:difference,partial?difference:null);
+   const difference=new D(a).minus(new D(b)).toString(),partial=assetTotal.status==="partial"||liabilityAndEquityTotal.status==="partial";
+   values[p.key]=residual(
+    partial?"partial":"available",partial?null:difference,partial?difference:null,
+    [assetTotal,liabilityAndEquityTotal],
+   );
   }
  }
  const latest=report.periods.filter(p=>p.state!=="future").at(-1);
