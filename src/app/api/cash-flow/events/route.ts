@@ -1,6 +1,9 @@
+import { reportAccessError } from "@/lib/report-access";
 import { NextResponse } from "next/server";
 export const dynamic="force-dynamic";
 export async function GET(request:Request){
+  const denied = await reportAccessError("spark");
+  if (denied) return denied;
   const q=new URL(request.url).searchParams;
   if(q.get("prime")!=="spark" || !/^2026-(0[1-9]|1[0-2])$/.test(q.get("month") || "") || !/^[a-f0-9]{64}$/.test(q.get("revision") || "")) return NextResponse.json({error:"Invalid cash-flow evidence selection"},{status:400});
   if(q.has("line") && !/^[a-z][a-z0-9-]{0,80}$/.test(q.get("line") || ""))return NextResponse.json({error:"Invalid cash-flow line"},{status:400});
