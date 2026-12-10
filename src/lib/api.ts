@@ -32,9 +32,11 @@ function errorMessage(status: number) {
 }
 async function read(path: string, validate: (v: unknown) => unknown) {
   const previous = cache.get(path);
-  const pinned = new URL(path, "https://reporting.invalid").searchParams.has(
-    "revision",
-  );
+  const url = new URL(path, "https://reporting.invalid");
+  const pinned = url.searchParams.has("revision");
+  const slowSparkRead =
+    url.searchParams.get("prime") === "spark" &&
+    ["/v3/reporting/statements", "/v3/reporting/balance-sheet", "/v3/reporting/margins"].includes(url.pathname);
   if (pinned && previous && previous.until > Date.now())
     return {
       value: previous.value,
@@ -46,7 +48,7 @@ async function read(path: string, validate: (v: unknown) => unknown) {
   const work = (async () => {
     try {
       const response = await fetch(`${BASE}${path}`, {
-        signal: AbortSignal.timeout(12000),
+        signal: AbortSignal.timeout(slowSparkRead ? 30000 : 12000),
         cache: "no-store",
         headers: { Accept: "application/json" },
       });
