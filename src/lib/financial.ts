@@ -667,6 +667,19 @@ export function validateStatement(
       const cell = l.values[p.key];
       metric(cell);
       requireValue((cell.status === "future") === (p.state === "future"));
+      if (v.policy_version === sparkReviewPolicy && l.id === "funding.sky.duplicate_settlement_charge") {
+        if (metricAmount(cell) !== null) {
+          requireValue(
+            cell.recognition === "accrual" &&
+              cell.basis === "approved_D258_duplicate_charge_by_earning_month" &&
+              cell.source_paths.length === 2 &&
+              cell.source_paths.includes("accounting-reference:D-258") &&
+              cell.source_paths.some(hash),
+            `policy evidence: ${l.id}/${p.key}`,
+          );
+        }
+        continue;
+      }
       if (sparkReconciledPolicies.includes(v.policy_version) && l.id === "expenses.compensation.spk") {
         requireValue(hash(v.expense_input_revision) && cell.input_revision === v.expense_input_revision);
         continue; // Authored expense input has its own revision, not an unrelated chain publication.
@@ -690,7 +703,7 @@ export function validateStatement(
         monthly &&
         (cell.value !== null || cell.known_value !== null)
       ) {
-        requireValue(cell.source_ref && refs(p).includes(cell.source_ref));
+        requireValue(cell.source_ref && refs(p).includes(cell.source_ref), `source ref: ${l.id}/${p.key}`);
         const source = v.source_manifest?.[cell.source_ref];
         requireValue(source && validSource(cell.source_ref, p));
         if (cell.source_ref === p.offchain_revision)
