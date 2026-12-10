@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import {validateMargins, validateSharedExpenses, type MarginReport} from "./margins.ts";
 import {validateBalanceSheet,type BalanceSheetReport} from "./balance-sheet-api.ts";
 import { validateCashFlow, type CashFlowReport } from "./cash-flow-api.ts";
@@ -30,10 +31,10 @@ function errorMessage(status: number) {
       ? "No publication for this date"
       : "Reporting API unavailable";
 }
-async function read(path: string, validate: (v: unknown) => unknown) {
+async function read(path: string, validate: (v: unknown) => unknown, contentRevision?: string) {
   const previous = cache.get(path);
   const url = new URL(path, "https://reporting.invalid");
-  const pinned = url.searchParams.has("revision");
+  const pinned = !!contentRevision || url.searchParams.has("revision");
   const slowSparkRead =
     url.searchParams.get("prime") === "spark" &&
     ["/v3/reporting/statements", "/v3/reporting/balance-sheet", "/v3/reporting/margins"].includes(url.pathname);
@@ -53,10 +54,13 @@ async function read(path: string, validate: (v: unknown) => unknown) {
         headers: { Accept: "application/json" },
       });
       if (!response.ok) throw new Error(errorMessage(response.status));
-      const value = validate(await response.json());
+      const body = await response.text();
+      if (contentRevision && createHash("sha256").update(body).digest("hex") !== contentRevision)
+        throw new Error("Dashboard publication hash mismatch");
+      const value = validate(JSON.parse(body));
       const verifiedAt = new Date().toISOString();
       cache.delete(path);
-      cache.set(path, { value, until: Date.now() + 300000, verifiedAt });
+      cache.set(path, { value, until: contentRevision ? Infinity : Date.now() + 300000, verifiedAt });
       if (cache.size > 150) cache.delete(cache.keys().next().value!);
       return { value, retained: false, verifiedAt };
     } catch (e) {
@@ -134,18 +138,97 @@ export async function latestReport(prime: Prime): Promise<ReadResult> {
   }
 }
 
+export type DashboardView = "income" | "cash-flow" | "balance-sheet";
+type DashboardRead<T> = FinancialRead<T> & { dashboardRevision?: string };
+const latestVerifiedDashboard = new Map<string, string>();
+const revisionHash = /^[a-f0-9]{64}$/;
+
+function dashboardPath(prime: Prime, year: number, view: DashboardView) {
+  return `/v3/reporting/dashboard/${prime}/${year}/${view}`;
+}
+
+export async function latestDashboardRevision(prime: Prime, year: number, view: DashboardView) {
+  const result = await financialRead<{ revision: string }>(
+    `${dashboardPath(prime, year, view)}/latest`,
+    value => {
+      const row = value as { prime: Prime; year: number; view: DashboardView; revision: string };
+      if (row?.prime !== prime || row.year !== year || row.view !== view || !revisionHash.test(row.revision))
+        throw new Error("Dashboard publication identity mismatch");
+      return row;
+    },
+  );
+  return { revision: result.report?.revision ?? null, retained: result.retained, message: result.message };
+}
+
+async function dashboardReport<T>(
+  prime: Prime, year: number, view: DashboardView, validate: (value: unknown) => T,
+  pinned?: string, expectedSelection?: string,
+): Promise<DashboardRead<T> | null> {
+  const path = dashboardPath(prime, year, view);
+  const last = latestVerifiedDashboard.get(path);
+  const latest = pinned ? {revision: pinned, retained: false, message: null}
+    : await latestDashboardRevision(prime, year, view);
+  const revision = latest.revision ?? last;
+  if (!revision) return null;
+  if (!revisionHash.test(revision)) return { report: null, retained: false, message: "Invalid dashboard revision" };
+  const load = (selected: string) => financialRead<T>(`${path}/${selected}`, value => {
+    const envelope = value as { schema_version: string; view: DashboardView; report: unknown };
+    if (envelope?.schema_version !== "dashboard-report.v1" || envelope.view !== view)
+      throw new Error("Dashboard publication contract mismatch");
+    return validate(envelope.report);
+  }, selected);
+  const result = await load(revision);
+  if (result.report) {
+    if (expectedSelection && (result.report as { selection?: string }).selection !== expectedSelection)
+      return { report: null, retained: false, message: "Dashboard statement selection mismatch" };
+    if (!pinned) latestVerifiedDashboard.set(path, revision);
+    const retained = result.retained || latest.retained || latest.revision === null;
+    return { ...result, retained, dashboardRevision: revision,
+      message: retained ? "Refresh failed; showing retained financial publication" : null };
+  }
+  if (!pinned && last && last !== revision) {
+    const previous = await load(last);
+    if (previous.report) return { ...previous, retained: true, dashboardRevision: last,
+      message: "Refresh failed; showing retained financial publication" };
+  }
+  return pinned ? result : null;
+}
+
 export async function financialStatements(
   prime: Prime,
   year: number,
   revision?: string,
   cutoff?: string,
   expenseRevision?: string,
-) {
+  dashboardRevision?: string,
+): Promise<DashboardRead<FinancialStatement>> {
+  if (dashboardRevision || (!revision && !cutoff && year === 2026)) {
+    const projected = await dashboardReport(prime, year, "income",
+      value => {
+        const report = validateStatement(value, prime, year, undefined, true);
+        if (prime === "spark") validateSharedExpenses(report.shared_expense_input);
+        return report;
+      }, dashboardRevision, revision);
+    if (projected) {
+      if (expenseRevision && projected.report?.shared_expense_input?.revision_id !== expenseRevision)
+        return {...projected, report:null, message:"Expense revision mismatch"};
+      return projected;
+    }
+  }
+  const includeExpenses = prime === "spark" && year === 2026 && (!revision || !!expenseRevision);
   const result = await financialRead<FinancialStatement>(
-    `/v3/reporting/statements?${new URLSearchParams({ prime, year: String(year), ...(revision ? { revision } : {}), ...(!revision && prime === "spark" ? {accounting:"true",review:"true"} : {}), ...(!revision && cutoff ? {cutoff} : {}) })}`,
-    (v) => validateStatement(v, prime, year, revision),
+    `/v3/reporting/statements?${new URLSearchParams({ prime, year: String(year), ...(revision ? { revision } : {}), ...(!revision && prime === "spark" ? {accounting:"true",review:"true"} : {}), ...(!revision && cutoff ? {cutoff} : {}), ...(includeExpenses ? {include_expenses:"true", ...(expenseRevision ? {expense_revision:expenseRevision} : {})} : {}) })}`,
+    v => {
+      const report = validateStatement(v, prime, year, revision);
+      if (report.shared_expense_input) {
+        const source = validateSharedExpenses(report.shared_expense_input);
+        if (expenseRevision && source.revision_id !== expenseRevision)
+          throw new Error("Expense revision mismatch");
+      }
+      return report;
+    },
   );
-  if (prime === "spark" && year === 2026 && (!revision || expenseRevision) && result.report) {
+  if (includeExpenses && result.report && !result.report.shared_expense_input) {
     const expense = await sharedExpenseInput(expenseRevision);
     if (!expense.report) return {...result, report:{...result.report,shared_expense_error:expense.message || "Shared expense input unavailable"},
       message:"Expense input unavailable; retaining statement income and funding without the expense overlay"};
@@ -171,9 +254,10 @@ export async function financialPortfolio(
 async function financialRead<T>(
   path: string,
   validate: (v: unknown) => T,
+  contentRevision?: string,
 ): Promise<FinancialRead<T>> {
   try {
-    const result = await read(path, validate);
+    const result = await read(path, validate, contentRevision);
     return {
       report: result.value as T,
       retained: result.retained,
@@ -192,15 +276,25 @@ async function financialRead<T>(
 }
 
 
-export async function cashFlowReport(prime: Prime, year: number, revision?: string) {
+export async function cashFlowReport(prime: Prime, year: number, revision?: string, dashboardRevision?: string): Promise<DashboardRead<CashFlowReport>> {
+  if (dashboardRevision || (!revision && year === 2026)) {
+    const projected = await dashboardReport(prime, year, "cash-flow",
+      value => validateCashFlow(value, prime, year, undefined, true), dashboardRevision, revision);
+    if (projected) return projected;
+  }
   return financialRead<CashFlowReport>(
     `/v3/reporting/cash-flow?${new URLSearchParams({prime,year:String(year),...(revision ? {revision} : prime === "spark" ? {review:"true"} : {})})}`,
     value => validateCashFlow(value,prime,year,revision),
   );
 }
 
-export async function balanceSheetReport(prime:Prime,year:number,revision?:string){
- return financialRead<BalanceSheetReport>(`/v3/reporting/balance-sheet?${new URLSearchParams({prime,year:String(year),...(revision?{revision}:{})})}`,v=>validateBalanceSheet(v,prime,year,revision));
+export async function balanceSheetReport(prime: Prime, year: number, revision?: string, dashboardRevision?: string): Promise<DashboardRead<BalanceSheetReport>> {
+  if (dashboardRevision || (!revision && year === 2026)) {
+    const projected = await dashboardReport(prime, year, "balance-sheet",
+      value => validateBalanceSheet(value, prime, year, undefined, true), dashboardRevision, revision);
+    if (projected) return projected;
+  }
+  return financialRead<BalanceSheetReport>(`/v3/reporting/balance-sheet?${new URLSearchParams({prime,year:String(year),...(revision?{revision}:{})})}`,v=>validateBalanceSheet(v,prime,year,revision));
 }
 
 export async function marginsReport(prime: Prime, year:number, revision?:string){

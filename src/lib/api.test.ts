@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -113,7 +114,8 @@ test("live statements replace a cached TBD and retain the last good response onl
   };
   row.total = { ...row.values["2026-10"] };
   let calls = 0;
-  t.mock.method(globalThis, "fetch", async () => {
+  t.mock.method(globalThis, "fetch", async (url: string) => {
+    if (url.includes("/dashboard/")) return new Response(null, { status: 404 });
     calls++;
     if (calls === 3) return new Response("unavailable", { status: 503 });
     return Response.json(calls === 1 ? missing : statement);
@@ -164,4 +166,44 @@ test("live Spark reads opt into reviewed policies while retained reads preserve 
  await cashFlowReport("spark",2026,"retained-selection");
  assert.equal(calls.at(-1)!.searchParams.has("review"),false);
  assert.equal(calls.at(-1)!.searchParams.get("revision"),"retained-selection");
+});
+
+test("dashboard reads reuse immutable bodies and retain the prior valid revision", async (t) => {
+  const encode = (report: unknown) => JSON.stringify({schema_version:"dashboard-report.v1",view:"income",report});
+  const body = encode(statement);
+  const original = createHash("sha256").update(body).digest("hex");
+  const changed = {...statement, selection: "new-selection"};
+  const nextBody = encode(changed);
+  const next = createHash("sha256").update(nextBody).digest("hex");
+  let latest = original;
+  let metadataCalls = 0;
+  let bodyCalls = 0;
+  let corrupt = false;
+  t.mock.method(globalThis, "fetch", async (url: string) => {
+    if (url.endsWith("/latest")) {
+      metadataCalls++;
+      return Response.json({prime:"obex",year:2026,view:"income",revision:latest});
+    }
+    bodyCalls++;
+    return new Response(corrupt || url.endsWith(original) ? body : nextBody);
+  });
+  const a = await financialStatements("obex", 2026);
+  assert.equal(a.dashboardRevision, original);
+  assert.equal((await financialStatements("obex", 2026)).dashboardRevision, original);
+  assert.equal(metadataCalls, 2);
+  assert.equal(bodyCalls, 1);
+
+  latest = next;
+  corrupt = true;
+  const retained = await financialStatements("obex", 2026);
+  assert.equal(retained.retained, true);
+  assert.equal(retained.dashboardRevision, original);
+  assert.equal((await financialStatements("obex", 2026, "wrong", undefined, undefined, original)).report, null);
+
+  corrupt = false;
+  const updated = await financialStatements("obex", 2026);
+  assert.equal(updated.dashboardRevision, next);
+  assert.equal(updated.report?.selection, changed.selection);
+  assert.equal(updated.retained, false);
+  assert.equal((await financialStatements("obex", 2026, statement.selection, undefined, undefined, original)).report?.selection, statement.selection);
 });

@@ -72,8 +72,8 @@ export function mscEarnedEntitlement(doc: Pick<CashFlowReport, "methodology">, b
     known_value:bridge.known_value === null ? null : new D(bridge.known_value).negated().toString()};
 }
 
-export function validateCashFlow(value: unknown, prime: Prime, year: number, revision?: string): CashFlowReport {
-  if (entityPrime(prime) && (value as {entity_reporting?:boolean})?.entity_reporting) return validateEntityReport(value,prime,year,"cash",revision) as CashFlowReport;
+export function validateCashFlow(value: unknown, prime: Prime, year: number, revision?: string, publicationVerified = false): CashFlowReport {
+  if (entityPrime(prime) && (value as {entity_reporting?:boolean})?.entity_reporting) return validateEntityReport(value,prime,year,"cash",revision,publicationVerified) as CashFlowReport;
   const doc=value as CashFlowReport;
   requireValue(doc?.schema_version==="cash-flow.v1" && ["spark-cash-flow.events.v1","spark-cash-flow.events.v2"].includes(doc.policy_version) && doc.prime===prime && prime==="spark" && doc.year===year && year===2026,"identity");
   requireValue(doc.methodology?.msc_receivable_basis === undefined ||
@@ -81,7 +81,7 @@ export function validateCashFlow(value: unknown, prime: Prime, year: number, rev
   const checkSum = (cell: Metric, cells: Metric[]) => validateCashSubtotal(cell, cells, doc.policy_version);
   requireValue(hash.test(doc.report_hash) && typeof doc.selection==="string" && (!revision || doc.selection===revision),"selection");
   const {report_hash: reportHash,...body}=doc;
-  requireValue(createHash("sha256").update(canonical(body)).digest("hex")===reportHash,"report hash");
+  requireValue(publicationVerified || createHash("sha256").update(canonical(body)).digest("hex")===reportHash,"report hash");
   const selected=JSON.parse(Buffer.from(doc.selection,"base64url").toString());
   requireValue(selected.prime===prime && selected.year===year && selected.as_of===doc.as_of && selected.policy_version===doc.policy_version && Array.isArray(selected.revisions) && selected.revisions.length===12,"selected perimeter");
   requireValue(/^2026-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/.test(doc.as_of) && new Date(doc.as_of+"T00:00:00Z").toISOString().slice(0,10)===doc.as_of,"as-of date");
