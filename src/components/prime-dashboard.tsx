@@ -240,7 +240,6 @@ export async function PrimeDashboard({
               >
                 Reconciliation
               </Link>
-              {prime === "spark" && <Link href={individualReportHref(prime, { view: "margins" })} className={marginView ? "selected" : ""} aria-current={marginView ? "page" : undefined}>Margins</Link>}
             </nav>
             {view === "positions" && <ReportingMonthSelect months={months} value={month.key} />}
           </div>

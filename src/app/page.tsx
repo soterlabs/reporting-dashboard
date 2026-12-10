@@ -1,3 +1,4 @@
+import { ReportPassword } from "@/components/report-password";
 import { reportAccess } from "@/lib/report-access";
 import { redirect } from "next/navigation";
 import { individualReportHref, parsePrime } from "@/lib/prime-reports";
@@ -8,8 +9,11 @@ export default async function Page({
   searchParams: Promise<Search>;
 }) {
   const s = await searchParams;
-  const prime =
-    parsePrime(typeof s.prime === "string" ? s.prime : null) || "spark";
+  const requestedPrime = parsePrime(typeof s.prime === "string" ? s.prime : null);
   const access = await reportAccess();
-  redirect(individualReportHref(access && access !== "all" ? access : prime, s));
+  if (!access) {
+    const view = typeof s.view === "string" ? s.view : undefined;
+    return <ReportPassword prime={requestedPrime ?? (view ? "spark" : undefined)} view={view} />;
+  }
+  redirect(individualReportHref(access === "all" ? requestedPrime ?? "spark" : access, s));
 }
