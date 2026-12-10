@@ -197,7 +197,7 @@ export async function PrimeDashboard({
       <div className="workspace">
         <header className="topbar">
           <span>
-            Prime reports <ChevronRight size={13} />
+            Sky Financials <ChevronRight size={13} />
             <strong>{title}</strong>
           </span>
           <Controls />
@@ -205,9 +205,6 @@ export async function PrimeDashboard({
         <main>
           <div className="page-title">
             <div>
-              <div className="eyebrow">
-                PRIME AGENT <span>/</span> FINANCIAL REPORTING
-              </div>
               <h1>{title}</h1>
               <p>
                 {scope === "individual"
