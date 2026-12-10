@@ -1295,6 +1295,52 @@ footer {
 .financial-number {
   position: relative;
 }
+.number-coverage-marker {
+  margin-inline-start: 2px;
+  padding: 0 2px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  vertical-align: super;
+  cursor: pointer;
+}
+.number-coverage-marker:focus-visible {
+  outline: 1px solid currentColor;
+  outline-offset: 1px;
+}
+.number-coverage-detail {
+  inset: auto 12px 20px;
+  margin-inline: auto;
+  max-inline-size: min(390px, calc(100vw - 24px));
+  max-block-size: min(65vh, 360px);
+  overflow: auto;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--fg);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 14%);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.45;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.number-coverage-detail strong {
+  display: block;
+  margin-block-end: 4px;
+}
+@supports (position-area: bottom) {
+  .number-coverage-detail {
+    inset: auto;
+    margin: 4px 0 0;
+    position-area: bottom span-left;
+    position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline;
+  }
+}
 .number-basis {
   top: 0;
   left: 0;

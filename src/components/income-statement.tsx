@@ -38,10 +38,21 @@ export function IncomeStatement({
   retained?: boolean;
 }) {
   const months = statementMonths(financial, calendarMonths);
-  const labels = Object.fromEntries(rows.map((row) => [row.id, row.label]));
   const values = new Map(
     rows.map((row) => [row.id, statementFinancialLine(financial, row)]),
   );
+  const labels = Object.fromEntries(rows.flatMap(row => {
+    const line = values.get(row.id);
+    return line ? [[row.id, row.label], [line.id, row.label]] : [[row.id, row.label]];
+  }));
+  const apiLabels = new Map(financial?.lines.map(line => [line.id, line.label]));
+  for (const row of rows) {
+    for (const { id } of values.get(row.id)?.components || []) {
+      const label = apiLabels.get(id);
+      if (label && !Object.hasOwn(labels, id)) labels[id] = `${row.label} (${label})`;
+    }
+  }
+  const total = statementTotalLabel(financial, totalLabel(months));
   // Expanded IDs keep newly arriving API groups collapsed by default.
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
   const groups = collapsedStatementGroups(rows);
@@ -78,7 +89,7 @@ export function IncomeStatement({
       >
         <table className="financial-table">
           <StatementTableHeader months={months} label="Income statement categories and items"
-            totalLabel={statementTotalLabel(financial, totalLabel(months))}
+            totalLabel={total}
             totalsThrough={financial?.dashboard_composition?.totals_through} />
           <tbody>
             {visibleStatementLines(rows, collapsed).map((row) => row.kind === "section" ? (
@@ -148,6 +159,7 @@ export function IncomeStatement({
                             retained,
                           )}
                           detail={metricExplanation(item, financial, labels)}
+                          coverageLabel={`${row.label} · ${m.label}`}
                         />
                       )}
                     </td>
@@ -176,6 +188,7 @@ export function IncomeStatement({
                         financial,
                         labels,
                       )}
+                      coverageLabel={`${row.label} · ${total}`}
                     />
                   )}
                 </td>
