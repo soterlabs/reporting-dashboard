@@ -23,7 +23,7 @@ export function ReportPassword({ prime, view, switchAccess }: {
             maxLength={1024} required autoFocus aria-invalid={!!error} aria-describedby={error ? "password-error" : undefined} />
           {error && <p id="password-error" role="alert">{error}</p>}
           <button type="submit" className="button" disabled={pending}>
-            {pending ? "Checking…" : "Unlock reports"}
+            {pending ? "Checking…" : "Unlock statements"}
           </button>
         </form>
       </section>
