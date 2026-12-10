@@ -60,6 +60,12 @@ const date = (d: string) =>
     timeZone: "UTC",
   });
 
+const EXPORT_LABELS: Partial<Record<View, string>> = {
+  income: "Income CSV",
+  "cash-flow": "Cash Flow CSV",
+  "balance-sheet": "Balance Sheet CSV",
+};
+
 export async function PrimeDashboard({
   prime = "spark",
   combined = false,
@@ -72,6 +78,7 @@ export async function PrimeDashboard({
   view: View;
 }) {
   const scope: Scope = individualScope();
+  const exportLabel = EXPORT_LABELS[view];
   const year = 2026;
   const marginView = view === "margins";
   const margins = marginView ? await marginsReport(prime,year) : null;
@@ -112,12 +119,12 @@ export async function PrimeDashboard({
   const query = new URLSearchParams({
     prime,
     scope,
-    view: view === "reconciliation" ? "cash-flow" : view,
+    view,
     year: String(year),
     month: month.key,
   });
   if (balanceView) query.set("balance_sheet_selection",balanceSheet?.report?.selection||"none");
-  if (cashView) {
+  if (view === "cash-flow") {
     query.set("cash_flow_selection",cashFlow?.report?.selection || "none");
   }
   if (financial?.report)
@@ -210,10 +217,12 @@ export async function PrimeDashboard({
                     : "Prime agents combined · Inter-prime eliminations TBD."}
               </p>
             </div>
-            {!marginView && (!cashView || ((prime === "spark" || entityPrime(prime)) && year === 2026)) ? <a className="button export" href={`/api/export?${query}`}>
-              <ArrowDownToLine size={15} />
-              {cashView ? "Cash flow CSV" : view === "income" ? "Statement CSV" : balanceView ? "Balance sheet CSV" : "Positions CSV"}
-            </a> : <span className="button export export-placeholder" aria-hidden="true" />}
+            {exportLabel && (
+              <a className="button export" href={`/api/export?${query}`}>
+                <ArrowDownToLine size={15} aria-hidden="true" />
+                {exportLabel}
+              </a>
+            )}
           </div>
 
           <div className="report-toolbar">
