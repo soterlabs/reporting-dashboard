@@ -17,7 +17,7 @@ const months = Array.from({ length: 12 }, (_, i) => `2026-${String(i + 1).padSta
 type SourceLine = { id: string; label: string; parent: string | null; source_row: number; values: Record<string, string | null> };
 export interface ExpenseSnapshot {
   schema_version: number; id: string; prime: string; year: number; currency: string;
-  quality: string; status: string;
+  quality: "estimate"; status: string;
   includes_contributor_compensation?: boolean;
   source: { file: string; sheet: string; sha256: string };
   operating_basis: Record<string, string | null>;
@@ -165,7 +165,7 @@ export function withPrimeExpenses(prime: Prime, year: number, input: FinancialSt
       if (value == null || !p.expected_cutoff || p.expected_cutoff < end) return [p.key, emptyMetric(false, value == null ? "expense_not_provided" : "monthly_expense_after_selected_cutoff")];
       const basis = source.source_row <= 18 ? data.operating_basis[p.key] : "workbook_nonoperating_expense";
       const column = String.fromCharCode(74 + Number(p.key.slice(5)) - 1);
-      return [p.key, { ...emptyMetric(), value, status: "available", basis: `provisional_${basis}`, reason: `provisional_${basis}`,
+      return [p.key, { ...emptyMetric(), value, status: "available", quality: data.quality, basis: `provisional_${basis}`, reason: `provisional_${basis}`,
         source_ref: revision, source_paths: [`src/lib/data/${data.id}.json#${data.source.sheet}!${column}${source.source_row}`], period_start: p.key + "-01", period_end: end } satisfies Metric];
     }));
     const line = { id: source.id, label: source.label, aggregation: members.length ? "subtotal" as const : "leaf" as const,
