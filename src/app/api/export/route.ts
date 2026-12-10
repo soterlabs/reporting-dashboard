@@ -53,6 +53,12 @@ export async function GET(request: Request) {
       },
       { status: 410 },
     );
+  const dashboardRevision = q.get("dashboard_revision") || undefined;
+  if (q.has("dashboard_revision") && (
+    !dashboardRevision || !/^[a-f0-9]{64}$/.test(dashboardRevision) || q.has("dataset") ||
+    !["income", "cash-flow", "balance-sheet"].includes(q.get("view") || "") || q.has("cash_flow_revision") ||
+    ["financial_revision", "cash_flow_selection", "balance_sheet_selection"].some(key => q.get(key) === "none")
+  )) return Response.json({error:"Invalid dashboard export revision"},{status:400});
   const year = reportingYear(q.get("year") || undefined);
   const months = yearMonths(year);
   const month = chooseMonth(months, q.get("month") || undefined);
@@ -60,7 +66,7 @@ export async function GET(request: Request) {
     if ((!entityPrime(prime) && prime !== "spark") || year !== 2026 || (q.has("prime") && q.get("prime") !== prime) || (q.has("year") && q.get("year") !== "2026") || q.has("dataset")) return Response.json({error:"Balance sheet supports Spark 2026"},{status:404});
     const selection=q.get("balance_sheet_selection");
     if (selection === "none") return Response.json({error:"No balance sheet publication selected"},{status:503});
-    const read=await balanceSheetReport(prime,year,selection||undefined);
+    const read=await balanceSheetReport(prime,year,selection||undefined,dashboardRevision);
     if (!read.report) return Response.json({error:read.message||"Balance sheet unavailable"},{status:503});
     return new Response("\uFEFF"+balanceSheetCsv(read.report).map(row=>row.map(cell).join(",")).join("\r\n"),{headers:{"Content-Type":"text/csv; charset=utf-8","Content-Disposition":`attachment; filename="${prime}-balance-sheet-${year}.csv"`,"Cache-Control":"no-store"}});
   }
@@ -77,7 +83,7 @@ export async function GET(request: Request) {
     if (!q.has("cash_flow_revision")) {
       const selected=q.get("cash_flow_selection");
       if(selected==="none") return Response.json({error:"No cash-flow API publication was selected"},{status:503});
-      const read=await cashFlowReport(prime,year,selected || undefined);
+      const read=await cashFlowReport(prime,year,selected || undefined,dashboardRevision);
       if(!read.report) return Response.json({error:read.message || "Cash-flow API unavailable"},{status:503});
       rows.push(...cashFlowApiCsv(read.report));
     } else {
@@ -323,7 +329,7 @@ export async function GET(request: Request) {
         (selected === "none" && (!expenseRevision || !expenseAsOf)) ||
         (displayHash && (!expenseRevision || !/^[a-f0-9]{64}$/.test(displayHash))))
       return Response.json({ error: "Invalid expense selection" }, { status: 400 });
-    const financial = selected === "none" ? null : await financialStatements(prime, year, selected || undefined, undefined, prime === "spark" && expenseRevision && expenseRevision !== expenseSnapshotRevision ? expenseRevision : undefined);
+    const financial = selected === "none" ? null : await financialStatements(prime, year, selected || undefined, undefined, prime === "spark" && expenseRevision && expenseRevision !== expenseSnapshotRevision ? expenseRevision : undefined, dashboardRevision);
     if (selected && selected !== "none" && !financial?.report)
       return Response.json({ error: financial?.message || "Retained financial report unavailable" }, { status: 503 });
     if (expenseRevision && financial?.report?.shared_expense_error)

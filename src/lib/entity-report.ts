@@ -36,14 +36,14 @@ function sum(cells:Metric[],signs?:number[]){
 function equal(c:Metric,expected:ReturnType<typeof sum>){
  check(c.status===expected.status && (amount(c)===null ? expected.value===null : expected.value!==null&&new D(amount(c)!).minus(expected.value).abs().lte("1e-18")),"subtotal arithmetic/coverage");
 }
-export function validateEntityReport(input:unknown,prime:Prime,year:number,kind:"income"|"cash"|"balance",revision?:string):unknown {
+export function validateEntityReport(input:unknown,prime:Prime,year:number,kind:"income"|"cash"|"balance",revision?:string,publicationVerified=false):unknown {
  const r=input as Report;
  check(entityPrime(prime)&&r?.entity_reporting===true&&r.prime===prime&&r.year===year&&year===2026&&r.policy_version===entityPolicy(prime),"identity");
  if(prime==="skybase"||prime==="keel")check(r.business_model==="demand_only","business model");
  check(r.schema_version==={income:"3.0",cash:"cash-flow.v1",balance:"balance-sheet.v1"}[kind],"schema");
  check(/^2026-\d\d-\d\d$/.test(r.as_of)&&Number.isFinite(Date.parse(r.as_of))&&new Date(r.as_of+"T00:00:00Z").toISOString().slice(0,10)===r.as_of,"as-of");
  check(hash(r.report_hash)&&typeof r.selection==="string"&&(!revision||r.selection===revision),"selection/hash");
- const {report_hash:stored,...body}=r;check(entityHash(body)===stored,"body hash");
+ const {report_hash:stored,...body}=r;check(publicationVerified||entityHash(body)===stored,"body hash");
  const selected=JSON.parse(Buffer.from(r.selection,"base64url").toString());
  check(Object.keys(selected).sort().join(",")==="as_of,kind,policy_version,prime,revisions,year"&&selected.prime===prime&&selected.year===year&&selected.kind===kind&&selected.as_of===r.as_of&&selected.policy_version===r.policy_version,"selection scope");
  check(Array.isArray(r.periods)&&r.periods.length===12&&Array.isArray(selected.revisions)&&selected.revisions.length===12&&Array.isArray(r.lines),"calendar/rows");

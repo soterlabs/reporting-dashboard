@@ -2,9 +2,11 @@
 
 import { useEffect, useRef, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import type { DashboardView } from "@/lib/api";
+import type { Prime } from "@/lib/reporting";
 
 // Refresh server data without resetting filters, scroll or expanded rows.
-export function ReportingRefresh() {
+export function ReportingRefresh({ prime, view, revision }: { prime: Prime; view: DashboardView; revision?: string }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const busy = useRef(false);
@@ -13,7 +15,8 @@ export function ReportingRefresh() {
     busy.current = pending;
   }, [pending]);
   useEffect(() => {
-    function refresh() {
+    let active = true;
+    async function refresh() {
       if (
         document.visibilityState !== "visible" ||
         busy.current ||
@@ -22,6 +25,21 @@ export function ReportingRefresh() {
         return;
       lastRefresh.current = Date.now();
       busy.current = true;
+      if (revision) {
+        try {
+          const query = new URLSearchParams({ prime, view });
+          const response = await fetch(`/api/reporting-revision?${query}`, {
+            cache: "no-store", signal: AbortSignal.timeout(8000),
+          });
+          if (!response.ok) return;
+          const current = await response.json() as { revision?: string; retained?: boolean };
+          if (!active || !current.revision || current.retained || current.revision === revision) return;
+        } catch {
+          return;
+        } finally {
+          if (active) busy.current = false;
+        }
+      }
       startTransition(() => router.refresh());
     }
     const timer = window.setInterval(refresh, 30_000);
@@ -29,11 +47,13 @@ export function ReportingRefresh() {
     window.addEventListener("focus", refresh);
     window.addEventListener("online", refresh);
     return () => {
+      active = false;
+      busy.current = false;
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", refresh);
       window.removeEventListener("focus", refresh);
       window.removeEventListener("online", refresh);
     };
-  }, [router]);
+  }, [router, prime, view, revision]);
   return null;
 }

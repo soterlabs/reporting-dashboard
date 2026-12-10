@@ -123,6 +123,9 @@ export async function PrimeDashboard({
     year: String(year),
     month: month.key,
   });
+  const dashboardRevision = cashView ? cashFlow?.dashboardRevision
+    : balanceView ? balanceSheet?.dashboardRevision : apiFinancial?.dashboardRevision;
+  if (dashboardRevision) query.set("dashboard_revision", dashboardRevision);
   if (balanceView) query.set("balance_sheet_selection",balanceSheet?.report?.selection||"none");
   if (view === "cash-flow") {
     query.set("cash_flow_selection",cashFlow?.report?.selection || "none");
@@ -151,7 +154,8 @@ export async function PrimeDashboard({
   }
   return (
     <ReportingShell>
-      <ReportingRefresh />
+      <ReportingRefresh prime={prime} view={cashView ? "cash-flow" : balanceView ? "balance-sheet" : "income"}
+        revision={dashboardRevision} />
       <aside className="sidebar" id="reporting-sidebar">
         <Link href="/" className="brand" aria-label="Soter Labs home">
           <img

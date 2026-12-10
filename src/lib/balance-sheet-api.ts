@@ -25,12 +25,12 @@ function metric(c:Metric){
  for(const v of [c.value,c.known_value])requireValue(v===null||typeof v==="string"&&/^-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?$/.test(v)&&new D(v).isFinite(),"decimal");
  requireValue(c.status==="available" ? c.value!==null&&c.known_value===null : c.status==="partial" ? c.value===null&&c.known_value!==null : c.value===null&&c.known_value===null,"metric coverage");
 }
-export function validateBalanceSheet(value:unknown,prime:Prime,year:number,revision?:string):BalanceSheetReport {
- if(entityPrime(prime)&&(value as {entity_reporting?:boolean})?.entity_reporting)return validateEntityReport(value,prime,year,"balance",revision) as BalanceSheetReport;
+export function validateBalanceSheet(value:unknown,prime:Prime,year:number,revision?:string,publicationVerified=false):BalanceSheetReport {
+ if(entityPrime(prime)&&(value as {entity_reporting?:boolean})?.entity_reporting)return validateEntityReport(value,prime,year,"balance",revision,publicationVerified) as BalanceSheetReport;
  const doc=value as BalanceSheetReport;
  requireValue(doc?.schema_version==="balance-sheet.v1"&&["spark-balance-sheet.closing-stocks.v1","spark-balance-sheet.closing-stocks.v2"].includes(doc.policy_version)&&doc.prime===prime&&prime==="spark"&&doc.year===year&&year===2026,"identity");
  const {report_hash:reportHash,...body}=doc;
- requireValue(hash(reportHash)&&balanceSheetHash(body)===reportHash,"report hash");
+ requireValue(hash(reportHash)&&(publicationVerified||balanceSheetHash(body)===reportHash),"report hash");
  requireValue(/^2026-\d\d-\d\d$/.test(doc.as_of)&&new Date(doc.as_of+"T00:00:00Z").toISOString().slice(0,10)===doc.as_of,"date");
  const families=doc.policy_version.endsWith(".v2")?["cash","components","stocks","venues"]:["cash","components","venues"];
  const selected=JSON.parse(Buffer.from(doc.selection,"base64url").toString());

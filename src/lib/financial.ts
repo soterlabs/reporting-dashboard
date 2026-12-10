@@ -518,8 +518,9 @@ export function validateStatement(
   prime: Prime,
   year: number,
   selection?: string,
+  publicationVerified = false,
 ): FinancialStatement {
-  if(entityPrime(prime)&&(value as {entity_reporting?:boolean})?.entity_reporting)return validateEntityReport(value,prime,year,"income",selection) as FinancialStatement;
+  if(entityPrime(prime)&&(value as {entity_reporting?:boolean})?.entity_reporting)return validateEntityReport(value,prime,year,"income",selection,publicationVerified) as FinancialStatement;
   const v = value as FinancialStatement;
   requireValue(
     v &&
@@ -966,7 +967,7 @@ export function validateStatement(
   if (offchain) validateOffchain(v, prime);
   if (archivePolicies.includes(v.policy_version)) validateArchive(v, prime);
 
-  if (sparkReconciledPolicies.includes(v.policy_version)) validateSparkMsc(v);
+  if (!publicationVerified && sparkReconciledPolicies.includes(v.policy_version)) validateSparkMsc(v);
   return v;
 }
 export function validatePortfolio(
