@@ -1,3 +1,4 @@
+import { reportAccessError } from "@/lib/report-access";
 import {entityPrime} from "@/lib/entity-report";
 import {balanceSheetCsv} from "@/lib/balance-sheet";
 import {balanceSheetReport} from "@/lib/api";
@@ -36,6 +37,8 @@ function cell(value: unknown) {
 export async function GET(request: Request) {
   const q = new URL(request.url).searchParams;
   const prime = parsePrime(q.get("prime")) || "spark";
+  const denied = await reportAccessError(prime);
+  if (denied) return denied;
   const scope: Scope =
     q.get("scope") === "combined"
       ? "combined"

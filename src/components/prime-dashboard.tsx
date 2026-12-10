@@ -1,3 +1,5 @@
+import { lockReports } from "@/app/report-access-actions";
+import { canAccess, type AccessScope } from "@/lib/report-access";
 import {entityPrime} from "@/lib/entity-report";
 import {MarginsStatement} from "./margins-statement";
 import {
@@ -62,7 +64,9 @@ export async function PrimeDashboard({
   prime = "spark",
   combined = false,
   view,
+  access,
 }: {
+  access: AccessScope;
   prime?: Prime;
   combined?: boolean;
   view: View;
@@ -154,7 +158,12 @@ export async function PrimeDashboard({
         </Link>
         <div className="nav-label">PRIME REPORTS</div>
         <nav aria-label="Prime agents">
-          {PRIMES.map((p) => (
+          {PRIMES.map((p) => !canAccess(access, p) ? (
+            <span key={p} className="prime-locked" role="link" aria-disabled="true">
+              <span className={`dot ${p}`} />
+              <span>{name(p)}</span>
+            </span>
+          ) : (
             <Link
               key={p}
               href={individualReportHref(p, { view })}
@@ -167,6 +176,9 @@ export async function PrimeDashboard({
             </Link>
           ))}
         </nav>
+        <form className="sign-out" action={lockReports}>
+          <button type="submit">Sign out</button>
+        </form>
         <div className="sidebar-bottom">
           <Building2 size={23} />
           <div>

@@ -1,3 +1,5 @@
+import { ReportPassword } from "@/components/report-password";
+import { canAccess, reportAccess } from "@/lib/report-access";
 import { notFound, redirect } from "next/navigation";
 import { PrimeDashboard, type Search } from "@/components/prime-dashboard";
 import { individualReportHref, parsePrime, reportView } from "@/lib/prime-reports";
@@ -15,5 +17,8 @@ export default async function Page({
   const view = reportView(prime, search.view);
   if (search.view !== view || Object.keys(search).length !== 1)
     redirect(individualReportHref(prime, { view }));
-  return <PrimeDashboard prime={prime} view={view} />;
+  const access = await reportAccess();
+  if (!access || !canAccess(access, prime))
+    return <ReportPassword prime={prime} view={view} switchAccess={access !== null} />;
+  return <PrimeDashboard prime={prime} view={view} access={access} />;
 }

@@ -1,3 +1,4 @@
+import { reportAccess } from "@/lib/report-access";
 import { redirect } from "next/navigation";
 import type { Search } from "@/components/prime-dashboard";
 import { individualReportHref, parsePrime } from "@/lib/prime-reports";
@@ -11,5 +12,6 @@ export default async function Page({
   const prime =
     parsePrime(typeof search.prime === "string" ? search.prime : null) ||
     "spark";
-  redirect(individualReportHref(prime, search));
+  const access = await reportAccess();
+  redirect(individualReportHref(access && access !== "all" ? access : prime, search));
 }

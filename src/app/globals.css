@@ -1414,3 +1414,99 @@ footer {
   position: static;
   height: auto;
 }
+
+.sidebar nav .prime-locked {
+  min-height: 43px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: default;
+  opacity: 0.62;
+}
+
+.sidebar .prime-locked .dot {
+  flex: 0 0 7px;
+  background: var(--muted);
+}
+
+.sign-out {
+  margin: 18px 12px 0;
+}
+
+.sign-out button {
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.password-screen {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: var(--bg);
+}
+
+.password-dialog {
+  width: min(100%, 360px);
+  padding: 28px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card);
+  box-shadow: 0 12px 40px rgb(0 0 0 / 8%);
+}
+
+.password-dialog h1 {
+  margin: 0 0 20px;
+  font-size: 23px;
+}
+
+.password-dialog form {
+  display: grid;
+  gap: 10px;
+}
+
+.password-dialog label,
+.password-dialog p {
+  font-size: 14px;
+}
+
+.password-dialog input[type="password"] {
+  min-height: 42px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--fg);
+  background: var(--bg);
+  font: inherit;
+}
+
+.password-dialog [role="alert"] {
+  margin: 0;
+  color: var(--negative);
+}
+
+.password-dialog button {
+  justify-content: center;
+  margin-top: 6px;
+}
+
+.sidebar-compact .prime-locked .dot {
+  display: none;
+}
+
+@media (min-width: 801px) {
+  .sidebar-compact nav .prime-locked {
+    padding: 0 10px;
+  }
+}
