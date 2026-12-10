@@ -1,6 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { PrimeDashboard, type Search } from "@/components/prime-dashboard";
-import { individualReportHref, parsePrime } from "@/lib/prime-reports";
+import { individualReportHref, parsePrime, reportView } from "@/lib/prime-reports";
 export const dynamic = "force-dynamic";
 export default async function Page({
   params,
@@ -12,9 +12,8 @@ export default async function Page({
   const prime = parsePrime((await params).prime);
   if (!prime) notFound();
   const search = await searchParams;
-  if (search.view === "positions")
-    redirect(individualReportHref(prime, { ...search, view: "income" }));
-  if (search.scope === "combined" || search.scope === "group")
-    redirect(individualReportHref(prime, search));
-  return <PrimeDashboard prime={prime} search={search} />;
+  const view = reportView(prime, search.view);
+  if (search.view !== view || Object.keys(search).length !== 1)
+    redirect(individualReportHref(prime, { view }));
+  return <PrimeDashboard prime={prime} view={view} />;
 }

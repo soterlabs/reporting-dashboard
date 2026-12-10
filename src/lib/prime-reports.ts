@@ -23,14 +23,20 @@ export type View = "margins" | "income" | "positions" | "cash-flow" | "balance-s
 export function individualScope(): Scope {
   return "individual";
 }
-export function individualReportHref(
-  prime: Prime,
-  search: Record<string, string | string[] | undefined>,
-) {
-  const query = new URLSearchParams({ scope: "individual" });
-  for (const key of ["year", "view", "month"])
-    if (typeof search[key] === "string") query.set(key, search[key]);
-  return `/primes/${prime}?${query}`;
+export function reportView(prime: Prime, view: unknown): View {
+  switch (view) {
+    case "cash-flow":
+    case "balance-sheet":
+    case "reconciliation":
+      return view;
+    case "margins":
+      return prime === "spark" ? view : "income";
+    default:
+      return "income";
+  }
+}
+export function individualReportHref(prime: Prime, search: { view?: unknown }) {
+  return `/primes/${prime}?view=${reportView(prime, search.view)}`;
 }
 export const SCOPES: { key: Scope; label: string; description: string }[] = [
   {

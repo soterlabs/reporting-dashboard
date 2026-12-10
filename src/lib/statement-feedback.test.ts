@@ -144,25 +144,14 @@ test("alternate reviewed subtotals cannot duplicate family amounts in the hierar
   );
 });
 
-test("only individual scope is offered and retired links preserve prime/year/view/month", () => {
-  assert.deepEqual(
-    SCOPES.map((scope) => scope.key),
-    ["individual"],
-  );
-  const target = new URL(
-    individualReportHref("grove", {
-      scope: "combined",
-      year: "2026",
-      view: "positions",
-      month: "2026-08",
-    }),
-    "http://test",
-  );
-  assert.equal(target.pathname, "/primes/grove");
-  assert.equal(target.searchParams.get("scope"), "individual");
-  assert.equal(target.searchParams.get("year"), "2026");
-  assert.equal(target.searchParams.get("view"), "positions");
-  assert.equal(target.searchParams.get("month"), "2026-08");
+test("prime report links keep only the supported view", () => {
+  assert.deepEqual(SCOPES.map((scope) => scope.key), ["individual"]);
+  const legacy = {scope: "combined", year: "2026", view: "balance-sheet", month: "2026-08"};
+  assert.equal(individualReportHref("grove", legacy), "/primes/grove?view=balance-sheet");
+  assert.equal(individualReportHref("grove", {view: "positions"}), "/primes/grove?view=income");
+  assert.equal(individualReportHref("spark", {view: "margins"}), "/primes/spark?view=margins");
+  assert.equal(individualReportHref("keel", {view: "margins"}), "/primes/keel?view=income");
+  assert.equal(individualReportHref("obex", {view: ["income", "cash-flow"]}), "/primes/obex?view=income");
 });
 
 test("derived amounts reject missing or cross-month provenance and duplicate components", () => {

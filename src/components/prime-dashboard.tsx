@@ -31,6 +31,7 @@ import { portfolioReports } from "@/lib/report-data";
 import {
   API_DOC_URL,
   individualScope,
+  individualReportHref,
   chooseMonth,
   scopeTitle,
   sourceRows,
@@ -49,8 +50,6 @@ import {
 } from "@/lib/reporting";
 
 export type Search = Record<string, string | string[] | undefined>;
-const param = (s: Search, key: string) =>
-  typeof s[key] === "string" ? (s[key] as string) : undefined;
 const date = (d: string) =>
   new Date(`${d}T00:00:00Z`).toLocaleDateString("en-US", {
     month: "short",
@@ -59,38 +58,16 @@ const date = (d: string) =>
     timeZone: "UTC",
   });
 
-export function reportHref(
-  prime: Prime,
-  _scope: Scope,
-  view: View,
-  year: number,
-  month: string,
-) {
-  const query = new URLSearchParams({
-    prime,
-    scope: "individual",
-    view: ((view === "balance-sheet" && prime !== "spark" && !entityPrime(prime)) || (view === "margins" && prime !== "spark")) ? "income" : view,
-    year: String(year),
-    month,
-  });
-  return `/primes/${prime}?${query}`;
-}
 export async function PrimeDashboard({
   prime = "spark",
   combined = false,
-  search,
+  view,
 }: {
   prime?: Prime;
   combined?: boolean;
-  search: Search;
+  view: View;
 }) {
   const scope: Scope = individualScope();
-  const view: View =
-    prime === "spark" && param(search, "view") === "margins" ? "margins" :
-    (prime === "spark" || entityPrime(prime)) && param(search, "view") === "balance-sheet" ? "balance-sheet" :
-    param(search, "view") === "reconciliation" ? "reconciliation" :
-    param(search, "view") === "cash-flow" ? "cash-flow" :
-    param(search, "view") === "positions" ? "positions" : "income";
   const year = 2026;
   const marginView = view === "margins";
   const margins = marginView ? await marginsReport(prime,year) : null;
@@ -98,7 +75,7 @@ export async function PrimeDashboard({
   const balanceSheet = balanceView ? await balanceSheetReport(prime,2026) : null;
   const cashView = view === "cash-flow" || view === "reconciliation";
   const months = yearMonths(year);
-  const month = chooseMonth(months, param(search, "month"));
+  const month = chooseMonth(months);
   const title = scopeTitle(prime, scope);
   const cashFlow = cashView && (prime === "spark" || entityPrime(prime)) && year === 2026 ? await cashFlowReport(prime,year) : null;
   // Only the legacy positions view displays source portfolios. Income uses the
@@ -180,13 +157,7 @@ export async function PrimeDashboard({
           {PRIMES.map((p) => (
             <Link
               key={p}
-              href={reportHref(
-                p,
-                scope === "combined" ? "individual" : scope,
-                view,
-                year,
-                month.key,
-              )}
+              href={individualReportHref(p, { view })}
               className={!combined && prime === p ? "active" : ""}
               aria-current={!combined && prime === p ? "page" : undefined}
             >
@@ -236,28 +207,28 @@ export async function PrimeDashboard({
           <div className="report-toolbar">
             <nav className="view-tabs" aria-label="Report view">
               <Link
-                href={reportHref(prime, scope, "income", year, month.key)}
+                href={individualReportHref(prime, { view: "income" })}
                 className={view === "income" ? "selected" : ""}
                 aria-current={view === "income" ? "page" : undefined}
               >
                 Income Statement
               </Link>
               <Link
-                href={reportHref(prime, scope, "cash-flow", year, month.key)}
+                href={individualReportHref(prime, { view: "cash-flow" })}
                 className={view === "cash-flow" ? "selected" : ""}
                 aria-current={view === "cash-flow" ? "page" : undefined}
               >
                 Cash Flow Statement
               </Link>
-              {(prime === "spark" || entityPrime(prime)) && <Link href={reportHref(prime, scope, "balance-sheet", year, month.key)} className={balanceView ? "selected" : ""} aria-current={balanceView ? "page" : undefined}>Balance Sheet Statement</Link>}
+              {(prime === "spark" || entityPrime(prime)) && <Link href={individualReportHref(prime, { view: "balance-sheet" })} className={balanceView ? "selected" : ""} aria-current={balanceView ? "page" : undefined}>Balance Sheet Statement</Link>}
               <Link
-                href={reportHref(prime, scope, "reconciliation", year, month.key)}
+                href={individualReportHref(prime, { view: "reconciliation" })}
                 className={view === "reconciliation" ? "selected" : ""}
                 aria-current={view === "reconciliation" ? "page" : undefined}
               >
                 Reconciliation
               </Link>
-              {prime === "spark" && <Link href={reportHref(prime, scope, "margins", year, month.key)} className={marginView ? "selected" : ""} aria-current={marginView ? "page" : undefined}>Margins</Link>}
+              {prime === "spark" && <Link href={individualReportHref(prime, { view: "margins" })} className={marginView ? "selected" : ""} aria-current={marginView ? "page" : undefined}>Margins</Link>}
             </nav>
             {view === "positions" && <ReportingMonthSelect months={months} value={month.key} />}
           </div>
