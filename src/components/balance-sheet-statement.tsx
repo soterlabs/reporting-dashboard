@@ -2,7 +2,7 @@
 import {name} from "@/lib/reporting";
 import {useState,type CSSProperties} from "react";
 import {ChevronDown,ChevronRight} from "lucide-react";
-import {balanceSheetRows} from "@/lib/balance-sheet";
+import {balanceSheetRows,comparableBalanceSheet} from "@/lib/balance-sheet";
 import type {BalanceSheetReport} from "@/lib/balance-sheet-api";
 import {metricAmount} from "@/lib/financial";
 import {collapsedStatementGroups,type Month} from "@/lib/prime-reports";
@@ -12,14 +12,17 @@ import {StatementSectionRow} from "./statement-section-row";
 import {FinancialNumber} from "./financial-number";
 
 export function BalanceSheetStatement({report,months,retained=false,message}:{report?:BalanceSheetReport|null;months:Month[];retained?:boolean;message?:string|null}){
- const rows=report?balanceSheetRows(report):[];
+ // Comparable presentation: the Spark-only Sky-debt memo is dropped and a
+ // missing residual row is derived, so every prime page shows the same rows.
+ const doc=report?comparableBalanceSheet(report):null;
+ const rows=doc?balanceSheetRows(doc):[];
  const groups=collapsedStatementGroups(rows),[expanded,setExpanded]=useState<Set<string>>(()=>new Set());
  const collapsed=new Set([...groups].filter(id=>!expanded.has(id)));
- const calendar=months.map(m=>{const p=report?.periods.find(p=>p.key===m.key);return p?{...m,state:p.state,cutoff:p.actual_cutoff}:m;});
+ const calendar=months.map(m=>{const p=doc?.periods.find(p=>p.key===m.key);return p?{...m,state:p.state,cutoff:p.actual_cutoff}:m;});
  function toggle(id:string){setExpanded(old=>{const next=new Set(old);if(next.has(id))next.delete(id);else next.add(id);return next;});}
  function number(id:string,month?:string){
-  const line=report?.lines.find(l=>l.id===id),c=month?line?.values[month]:line?.total;
-  const p=month?report?.periods.find(p=>p.key===month):report?.periods.filter(p=>p.state!=="future").at(-1);
+  const line=doc?.lines.find(l=>l.id===id),c=month?line?.values[month]:line?.total;
+  const p=month?doc?.periods.find(p=>p.key===month):doc?.periods.filter(p=>p.state!=="future").at(-1);
   return <FinancialNumber value={metricAmount(c)} evidence={c} future={p?.state==="future"} uncertainReason={retained?"Retained balance sheet publication":p?.stale?"Delayed closing balance":undefined} detail={[c?.reason,p?.actual_cutoff?`As of ${p.actual_cutoff}`:null].filter(Boolean).join(" · ")}/>;
  }
  return <section className="panel statement-panel"><div className="panel-heading"><div><h2 className="statement-title">{report ? name(report.prime) : "Prime"} balance sheet statement</h2></div>{report&&<button className="button" onClick={()=>setExpanded(collapsed.size?new Set(groups):new Set())}>{collapsed.size?"Expand all":"Collapse all"}</button>}</div>
