@@ -43,3 +43,31 @@ test("grant-date SPK compensation feeds expenses and net income once; MTD is pro
  assert.equal(metricAmount(after.lines.find(l=>l.id===comp.id)!.total),"16279250");
  assert.equal(amount(after,"dashboard.net_income","2026-11"),null);
 });
+
+test("the reviewed duplicate settlement charge accepts policy provenance", () => {
+  const doc = read("spark-november-review");
+  const source = doc.lines.find((line: {id: string}) => line.id === "revaluation.free_eth");
+  const policyCell = {
+    ...source.values["2026-01"],
+    value: "0", known_value: null, status: "available", recognition: "accrual",
+    basis: "approved_D258_duplicate_charge_by_earning_month",
+    source_paths: ["accounting-reference:D-258", "a".repeat(64)],
+  };
+  delete policyCell.source_ref;
+  delete policyCell.source_refs;
+  const charge = {
+    id: "funding.sky.duplicate_settlement_charge",
+    label: "Unrefunded duplicate settlement charge",
+    values: {
+      ...Object.fromEntries(doc.periods.map(({key, state}: {key: string, state: string}) => [
+        key, {...policyCell, value: null, status: state === "future" ? "future" : "unavailable"},
+      ])),
+      "2026-01": policyCell,
+    },
+    total: {...policyCell, value: null, known_value: "0", status: "partial"},
+  };
+  doc.lines.push(charge);
+  assert.equal(metricAmount(validateStatement(doc, "spark", 2026).lines.at(-1)!.values["2026-01"]), "0");
+  policyCell.source_paths[0] = "unrelated-policy";
+  assert.throws(() => validateStatement(doc, "spark", 2026), /policy evidence/);
+});
