@@ -511,9 +511,6 @@ h2 {
 .statement-panel > .panel-heading {
   min-height: 75px;
 }
-.export-placeholder {
-  visibility: hidden;
-}
 @media (max-width: 800px) {
   .statement-panel > .panel-heading {
     min-height: 84px;
@@ -867,9 +864,9 @@ footer {
   .eyebrow {
     font-size: 8px;
   }
-  .export {
-    font-size: 0;
-    width: 34px;
+  .page-title .export {
+    flex-shrink: 0;
+    font-size: 11px;
     padding: 8px;
     margin-top: 30px;
   }
@@ -1259,9 +1256,6 @@ footer {
   }
   .source-coverage .panel-heading {
     flex-wrap: wrap;
-  }
-  .page-title .export {
-    font-size: 0;
   }
   .scope-tabs a > svg {
     display: none;
