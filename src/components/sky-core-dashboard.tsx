@@ -9,7 +9,6 @@ import { ReportingShell } from "./reporting-shell";
 import { ReportingSidebar } from "./reporting-sidebar";
 import {
   SkyCoreCashFlow,
-  SkyCoreControls,
   SkyCoreIncomeStatement,
   SkyCoreMemos,
   SkyCoreStatement,
@@ -85,7 +84,6 @@ export async function SkyCoreDashboard({ view, access }: {
             <>
               <SkyCoreStatement key={`sky-core:balance:${YEAR}`} report={report} rows={statementRows} months={months} retained={read?.retained} />
               <SkyCoreMemos report={report} rows={memoRows} months={months} retained={read?.retained} />
-              <SkyCoreControls report={report} />
             </>
           ) : (
             <SkyCoreIncomeStatement key={`sky-core:income:${YEAR}`} report={report} rows={statementRows} months={months} retained={read?.retained} />

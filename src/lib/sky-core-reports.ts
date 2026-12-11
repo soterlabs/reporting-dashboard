@@ -1,8 +1,6 @@
 // Presentation helpers for the Sky Core section. Client-safe: types only are
 // imported from the server validator so statement components can render the
-import Decimal from "decimal.js";
 import type {
-  SkyCoreControl,
   SkyCoreMetric,
   SkyCoreReport,
 } from "./sky-core-api.ts";
@@ -108,17 +106,44 @@ export function skyCoreStatementLines(report: SkyCoreReport): StatementLine[] {
   );
 }
 
-// Memos are disclosures outside the balance sheet totals: Latest stocks,
-// never summed, and never mixed into the statement rows.
+// Memo comparison rows and memo totals get the subtotal treatment: tinted
+// and bold, so the reconciling figures stand out from the plain measures.
+const highlightedMemo: Record<string, true> = {
+  "balance.memo.total": true,
+  "balance.memo.difference_from_total_assets_less_total_liabilities": true,
+  "balance.memo.total_accrued_to_the_month_end": true,
+  "balance.memo.stablecoin_supply_balance_sheet": true,
+};
+const highlightedMemoPattern = /^balance\.memo\.lending_to_.+_balance_sheet$/;
+// Inside "Stablecoin supply: the measures compared" every measure stays
+// visible: the "less ..." components render as plain indented rows, never
+// as collapsed dropdown groups.
+const measuresComparedSection =
+  "balance.memo.stablecoin_supply_the_measures_compared_not_part_of_the_balance_sheet";
+
 export function skyCoreMemoRows(report: SkyCoreReport): StatementLine[] {
-  const rows: StatementLine[] = (report.memos ?? []).map((line) => ({
-    id: line.id,
-    label: statementDisplayLabel(line.id, line.label),
-    parent: line.parent || undefined,
-    level: line.depth,
-    kind: line.kind === "section" ? "section" : undefined,
-    metricId: line.id,
-  }));
+  let compared = false;
+  const rows: StatementLine[] = (report.memos ?? []).map((line) => {
+    if (line.kind === "section") compared = line.id === measuresComparedSection;
+    const highlight =
+      line.kind !== "section" &&
+      (highlightedMemo[line.id] || highlightedMemoPattern.test(line.id));
+    return {
+      id: line.id,
+      label: statementDisplayLabel(line.id, line.label),
+      parent:
+        compared && line.kind !== "section"
+          ? undefined
+          : line.parent || undefined,
+      level: line.depth,
+      kind: highlight
+        ? "subtotal"
+        : line.kind === "section"
+          ? "section"
+          : undefined,
+      metricId: line.id,
+    };
+  });
   return nonemptyStatementRows(
     rows,
     report.periods,
@@ -178,9 +203,3 @@ export function skyCoreDisplayValue(cell?: SkyCoreMetric | null): string | null 
   return cell && cell.unit !== "USD" && value !== null ? value : null;
 }
 
-export function skyCoreControlPercent(control: SkyCoreControl): string | null {
-  if (control.gap_pct === undefined) return null;
-  // Gap % is the recomputed |gap| / total equity; two decimals are enough to
-  // read a control ratio against the good/okay/bad thresholds.
-  return `${new Decimal(control.gap_pct).times(100).toDecimalPlaces(2)}%`;
-}
