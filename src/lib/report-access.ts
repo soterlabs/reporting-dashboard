@@ -26,23 +26,12 @@ function equalDigest(a: string, b: string) {
     timingSafeEqual(Buffer.from(a, "hex"), Buffer.from(b, "hex"));
 }
 
-// The prime verifiers are frozen constants; Sky Core's digest is generated
-// from the same deployment secret and supplied through the environment.
-const skyCoreVerifier = process.env.SKY_CORE_VERIFIER;
-function verifier(scope: AccessScope): string | null {
-  if (scope === "sky-core")
-    return skyCoreVerifier && /^[a-f0-9]{64}$/.test(skyCoreVerifier) ? skyCoreVerifier : null;
-  return PASSWORD_VERIFIERS[scope];
-}
-
-function passwordVariable(scope: AccessScope) {
-  return scope === "all" ? "ALL_PRIMES_PWD" : scope === "sky-core" ? "REPORTING_SKY_CORE_PASSWORD" : `${scope.toUpperCase()}_PWD`;
-}
-
+// Sky Core is a public section: no password scope, no session requirement.
+// The primes' verification path is unchanged from main.
 function configured(scope: AccessScope, key: Buffer) {
-  const password = process.env[passwordVariable(scope)];
-  const expected = verifier(scope);
-  return !!password && !!expected && equalDigest(digest(key, `credential:${scope}:${password}`), expected);
+  const variable = scope === "all" ? "ALL_PRIMES_PWD" : `${scope.toUpperCase()}_PWD`;
+  const password = process.env[variable];
+  return !!password && equalDigest(digest(key, `credential:${scope}:${password}`), PASSWORD_VERIFIERS[scope]);
 }
 
 export function startSession(password: string) {
@@ -50,12 +39,11 @@ export function startSession(password: string) {
   if (!key || !password || password.length > 1024) return null;
   let match: AccessScope | null = null;
   for (const scope of scopes) {
-    const expected = verifier(scope);
-    if (expected && equalDigest(digest(key, `credential:${scope}:${password}`), expected)) match = scope;
+    if (equalDigest(digest(key, `credential:${scope}:${password}`), PASSWORD_VERIFIERS[scope])) match = scope;
   }
   if (!match || !configured(match, key)) return null;
   const claims = `${match}.${Math.floor(Date.now() / 1000) + SESSION_SECONDS}`;
-  return { scope: match, token: `${claims}.${digest(key, `session:${claims}:${verifier(match)}`)}` };
+  return { scope: match, token: `${claims}.${digest(key, `session:${claims}:${PASSWORD_VERIFIERS[match]}`)}` };
 }
 
 export async function reportAccess(): Promise<AccessScope | null> {
@@ -66,25 +54,17 @@ export async function reportAccess(): Promise<AccessScope | null> {
   if (!signature || extra !== undefined || !/^\d{10}$/.test(expires) ||
       Number(expires) <= Date.now() / 1000 || !scopes.includes(scope as AccessScope)) return null;
   const access = scope as AccessScope;
-  const expected = digest(key, `session:${scope}.${expires}:${verifier(access)}`);
+  const expected = digest(key, `session:${scope}.${expires}:${PASSWORD_VERIFIERS[access]}`);
   return equalDigest(signature, expected) && configured(access, key) ? access : null;
 }
 
 export function canAccess(scope: AccessScope | null, section: ReportSection) {
-  return scope === "all" || scope === section;
+  return section === "sky-core" || scope === "all" || scope === section;
 }
 
 export async function reportAccessError(section: ReportSection) {
   const access = await reportAccess();
   if (canAccess(access, section)) return null;
-  return Response.json({
-    error: access
-      ? section === "sky-core"
-        ? "This password does not grant access to Sky."
-        : "This password does not grant access to this prime."
-      : "Password required.",
-  }, {
-    status: access ? 403 : 401,
-    headers: { "Cache-Control": "private, no-store" },
-  });
+  return Response.json({ error: access ? "This password does not grant access to this prime." : "Password required." },
+    { status: access ? 403 : 401, headers: { "Cache-Control": "private, no-store" } });
 }

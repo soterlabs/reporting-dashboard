@@ -16,15 +16,15 @@ import {
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 
-// Sky Core is a peer of the primes with its own section: its statements come
-// from the sky-core reporting routes, gated by the sky-core password, and its
-// cash-flow tab holds a deliberate placeholder until the operator writes the
-// sheet.
+// Sky Core is a public peer of the primes with its own section: its
+// statements come from the sky-core reporting routes without a password, and
+// its cash-flow tab holds a deliberate placeholder until the operator writes
+// the sheet.
 const YEAR = 2026;
 
 export async function SkyCoreDashboard({ view, access }: {
   view: SkyCoreView;
-  access: AccessScope;
+  access: AccessScope | null;
 }) {
   const kind = view === "balance-sheet" ? "balance" : "income";
   const read = view === "cash-flow" ? null : await skyCoreReport(kind, YEAR);
