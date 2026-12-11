@@ -8,13 +8,11 @@ export async function GET(request: Request) {
   if (view !== "income" && view !== "cash-flow" && view !== "balance-sheet")
     return Response.json({ error: "Unsupported statement" }, { status: 400 });
   const section = params.get("prime");
-  // Sky Core is a peer section with its own password; its cash-flow view has
-  // no publication to poll yet.
+  // Sky Core is a public section; its cash-flow view has no publication to
+  // poll yet.
   if (section === "sky-core") {
     if (view === "cash-flow")
       return Response.json({ error: "Unsupported statement" }, { status: 400 });
-    const denied = await reportAccessError("sky-core");
-    if (denied) return denied;
     const result = await latestSkyCoreRevision(view === "income" ? "income" : "balance", 2026);
     return Response.json({ revision: result.revision, retained: result.retained }, {
       status: result.revision ? 200 : 503,
