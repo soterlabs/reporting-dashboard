@@ -466,6 +466,9 @@ select {
 .dot.skybase {
   background: #8770c4;
 }
+.dot.sky-core {
+  background: #c2a24a;
+}
 .prime-card .dot {
   margin-right: 0;
 }
