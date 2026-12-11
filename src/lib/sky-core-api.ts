@@ -371,11 +371,14 @@ export function validateSkyCoreReport(
         (line.region === null || typeof line.region === "string"),
       `${where} metadata`,
     );
+    // Primes financial-statement hierarchy rule: parentless rows may sit at
+    // any depth (flat section, subtotal and total rows whose components sit
+    // above them); parented rows nest exactly one level under a parent seen
+    // earlier in preorder.
     requireValue(
-      line.parent === null
-        ? line.depth === 0
-        : seen.has(line.parent) &&
-            line.depth === byId.get(line.parent)!.depth + 1,
+      line.parent === null ||
+        (seen.has(line.parent) &&
+          line.depth === byId.get(line.parent)!.depth + 1),
       `${where} hierarchy`,
     );
     seen.add(line.id);
