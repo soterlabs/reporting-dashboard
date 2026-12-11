@@ -3,6 +3,11 @@ import {validateMargins, validateSharedExpenses, type MarginReport} from "./marg
 import {validateBalanceSheet,type BalanceSheetReport} from "./balance-sheet-api.ts";
 import { validateCashFlow, type CashFlowReport } from "./cash-flow-api.ts";
 import {
+  validateSkyCoreReport,
+  type SkyCoreKind,
+  type SkyCoreReport,
+} from "./sky-core-api.ts";
+import {
   validateStatement,
   validatePortfolio,
   type FinancialStatement,
@@ -295,6 +300,27 @@ export async function balanceSheetReport(prime: Prime, year: number, revision?: 
     if (projected) return projected;
   }
   return financialRead<BalanceSheetReport>(`/v3/reporting/balance-sheet?${new URLSearchParams({prime,year:String(year),...(revision?{revision}:{})})}`,v=>validateBalanceSheet(v,prime,year,revision));
+}
+
+// Sky Core statements: the perimeter is the path (no prime parameter). The
+// cash-flow route deliberately 404s until the operator writes its sheet, so
+// only the income and balance publications are fetched here.
+export async function skyCoreReport(
+  kind: SkyCoreKind,
+  year: number,
+  revision?: string,
+): Promise<FinancialRead<SkyCoreReport>> {
+  return financialRead<SkyCoreReport>(
+    `/v3/reporting/sky-core/${kind === "income" ? "statements" : "balance-sheet"}?${new URLSearchParams({ year: String(year), ...(revision ? { revision } : {}) })}`,
+    (value) => validateSkyCoreReport(value, kind, year, revision),
+  );
+}
+
+// Sky Core has no dedicated latest-revision endpoint; the selection token of
+// the cached statement is the revision the refresh poller compares against.
+export async function latestSkyCoreRevision(kind: SkyCoreKind, year: number) {
+  const result = await skyCoreReport(kind, year);
+  return { revision: result.report?.selection ?? null, retained: result.retained };
 }
 
 export async function marginsReport(prime: Prime, year:number, revision?:string){

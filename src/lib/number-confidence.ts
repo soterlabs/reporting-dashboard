@@ -57,6 +57,10 @@ export function numberConfidence(
       reason: "Partial amount: some components or periods are missing",
     };
   const basis = evidence?.basis?.trim().toLowerCase();
+  // Sky Core's operator workbook carries its own assertion (on-chain or
+  // published figures); it never claims an accrual or receipt basis.
+  if (basis === "operator_workbook")
+    return { tone: "uncertain", reason: "Operator workbook figure" };
   if (
     evidence?.status !== "available" ||
     !basis ||

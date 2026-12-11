@@ -466,6 +466,9 @@ select {
 .dot.skybase {
   background: #8770c4;
 }
+.dot.sky-core {
+  background: #c2a24a;
+}
 .prime-card .dot {
   margin-right: 0;
 }
@@ -1085,7 +1088,7 @@ footer {
   padding-top: 17px;
   padding-bottom: 17px;
 }
-.financial-table tr.total:is([data-row-id="net-income"], [data-row-id="net-cash-change"], [data-row-id="liabilities_equity"], [data-row-id="liabilities_equity.total"]) > :is(th, td) {
+.financial-table tr.total:is([data-row-id="net-income"], [data-row-id="net-cash-change"], [data-row-id="liabilities_equity"], [data-row-id="liabilities_equity.total"], [data-row-id="income.net_income"], [data-row-id="balance.total_liabilities_and_equity"]) > :is(th, td) {
   border-top: 16px solid #fff;
 }
 .financial-table .year-total {

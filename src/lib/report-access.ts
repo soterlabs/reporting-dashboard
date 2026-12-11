@@ -5,6 +5,7 @@ import { PASSWORD_VERIFIERS } from "./password-verifiers.ts";
 import type { Prime } from "./reporting.ts";
 
 export type AccessScope = keyof typeof PASSWORD_VERIFIERS;
+export type ReportSection = Prime | "sky-core";
 const secure = process.env.NODE_ENV === "production";
 export const SESSION_COOKIE = secure ? "__Host-soter_reporting_session" : "soter_reporting_session";
 export const SESSION_OPTIONS = { httpOnly: true, secure, sameSite: "lax", path: "/" } as const;
@@ -25,6 +26,8 @@ function equalDigest(a: string, b: string) {
     timingSafeEqual(Buffer.from(a, "hex"), Buffer.from(b, "hex"));
 }
 
+// Sky Core is a public section: no password scope, no session requirement.
+// The primes' verification path is unchanged from main.
 function configured(scope: AccessScope, key: Buffer) {
   const variable = scope === "all" ? "ALL_PRIMES_PWD" : `${scope.toUpperCase()}_PWD`;
   const password = process.env[variable];
@@ -55,13 +58,13 @@ export async function reportAccess(): Promise<AccessScope | null> {
   return equalDigest(signature, expected) && configured(access, key) ? access : null;
 }
 
-export function canAccess(scope: AccessScope | null, prime: Prime) {
-  return scope === "all" || scope === prime;
+export function canAccess(scope: AccessScope | null, section: ReportSection) {
+  return section === "sky-core" || scope === "all" || scope === section;
 }
 
-export async function reportAccessError(prime: Prime) {
+export async function reportAccessError(section: ReportSection) {
   const access = await reportAccess();
-  if (canAccess(access, prime)) return null;
+  if (canAccess(access, section)) return null;
   return Response.json({ error: access ? "This password does not grant access to this prime." : "Password required." },
     { status: access ? 403 : 401, headers: { "Cache-Control": "private, no-store" } });
 }
