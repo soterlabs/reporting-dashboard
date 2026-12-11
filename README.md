@@ -12,16 +12,16 @@ Each prime has a shareable page at `/primes/{prime}`. The root opens Spark. Thre
 
 
 **Sky** — Sky's own perimeter at `/sky-core`, a peer of the primes rather than
-a prime: it has its own password (`REPORTING_SKY_CORE_PASSWORD` plus
-`SKY_CORE_VERIFIER`), its own sidebar entry and Income Statement / Balance
-Sheet / Cash Flow tabs from the `/v3/reporting/sky-core/*` routes. The
-cash-flow tab is a deliberate placeholder until the operator writes that
-sheet (SC-001, SC-002). Statements follow the operator workbook basis:
-unavailable cells stay TBD, never zero; `estimate` quality marks the
-workbook's red-font cells; income totals are YTD while balance-sheet stocks
-and memos show the Latest month and are never summed. The balance-sheet view
-adds the memo disclosures (outside the balance sheet totals) and the
-recomputed Check 1 control (assets less liabilities and equity).
+a prime: it is a public section with no password of its own, its own sidebar
+entry and Income Statement / Balance Sheet / Cash Flow tabs from the
+`/v3/reporting/sky-core/*` routes. The cash-flow tab is a deliberate
+placeholder until the operator writes that sheet (SC-001, SC-002). Statements
+follow the operator workbook basis: unavailable cells stay TBD, never zero;
+`estimate` quality marks the workbook's red-font cells; income totals are YTD
+while balance-sheet stocks and memos show the Latest month and are never
+summed. The balance-sheet view adds the memo disclosures (outside the balance
+sheet totals); the recomputed Check 1 balance control (assets less
+liabilities and equity) validates the report and is not shown as a panel.
 
 Each scope has an **Income statement** and **Portfolio positions** view. There are no daily-revenue screens.
 
