@@ -49,10 +49,7 @@ export async function SkyCoreDashboard({ view, access }: {
           <div className="page-title">
             <div>
               <h1>Sky</h1>
-              <p>
-                Sky&apos;s own perimeter · operator workbook basis · income
-                statement, balance sheet and cash flow.
-              </p>
+              <p>Income, balance sheet and cash flow.</p>
             </div>
           </div>
           <div className="report-toolbar">
