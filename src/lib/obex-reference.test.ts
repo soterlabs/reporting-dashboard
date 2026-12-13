@@ -5,8 +5,9 @@ import {test} from "node:test";
 import {metricAmount,validateStatement} from "./financial.ts";
 import {validateCashFlow} from "./cash-flow-api.ts";
 import {validateBalanceSheet} from "./balance-sheet-api.ts";
-import {entityPrime} from "./entity-report.ts";
+import {entityHash,entityPrime} from "./entity-report.ts";
 import {statementLines} from "./prime-reports.ts";
+import {statementFinancialLine} from "./statement-values.ts";
 const fixture=(kind:string)=>JSON.parse(gunzipSync(readFileSync(new URL(`./fixtures/obex-reference-${kind}.json.gz`,import.meta.url))).toString());
 test("Obex shares statement tabs and layout, with actual revenue rather than principal",()=>{
  assert(entityPrime("obex"));
@@ -17,6 +18,23 @@ test("Obex shares statement tabs and layout, with actual revenue rather than pri
  assert.equal(metricAmount(r.lines.find(l=>l.id==="statement.net_income")!.values["2026-09"]),"480679.76");
  assert.equal(metricAmount(r.lines.find(l=>l.id==="investment.maple_syrup_usdc")!.values["2026-09"]),"1643357.65");
  assert.equal(r.periods.length,12);
+});
+test("Obex sheet subtotals resolve published entity metrics without statement_rows",()=>{
+ // Entity publications may omit statement_rows; the local sheet layout must
+ // still resolve Allocation revenue, Cost of capital and Net interest income
+ // from the published entity subtotals instead of showing TBD parents.
+ const doc=fixture("income");
+ delete doc.statement_rows;
+ const {report_hash:_,...body}=doc;
+ doc.report_hash=entityHash(body);
+ const r=validateStatement(doc,"obex",2026);
+ const rows=statementLines("obex","individual",r);
+ const value=(id:string)=>metricAmount(statementFinancialLine(r,rows.find(row=>row.id===id)!)?.values["2026-09"]);
+ assert.equal(value("interest"),"1643357.65");
+ assert.equal(value("interest-expense"),"1239312.89");
+ assert.equal(value("net-interest"),"404044.76");
+ assert.equal(value("net-revenue"),"480679.76");
+ assert.ok(rows.some(row=>row.id==="net-interest"&&row.kind==="subtotal"));
 });
 test("Obex reference and later cash/balance publications satisfy the same validators",()=>{
  const cash=validateCashFlow(fixture("cash"),"obex",2026);

@@ -47,6 +47,11 @@ catalog and dashboard subtotals. Every numeric row resolves `metric_id` directly
 to an API line; labels, nesting and values have one owner. Older policies and
 other primes retain the local layout. Spark's verified aggregate Anchorage
 interest receipts replace the three unconfirmed illustrative loans.
+Entity event reports without `statement_rows` keep the local sheet layout;
+its Allocation revenue, Cost of capital and Net interest income rows resolve
+the published entity subtotals `statement.investment_income`,
+`statement.cost_of_capital` and `statement.net_interest_income` instead of
+the Spark rollup ids.
 
 Zero-row filtering uses unrounded, fully available values over elapsed months.
 TBD or partial cells keep the row, and parents remain if a child is visible.
