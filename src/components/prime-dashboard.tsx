@@ -1,5 +1,4 @@
-import { lockReports } from "@/app/report-access-actions";
-import { canAccess, type AccessScope } from "@/lib/report-access";
+import { type AccessScope } from "@/lib/report-access";
 import {entityPrime} from "@/lib/entity-report";
 import {MarginsStatement} from "./margins-statement";
 import {
@@ -17,7 +16,6 @@ import Link from "next/link";
 import {
   ArrowDownToLine,
   ArrowUpRight,
-  Building2,
   ChevronRight,
   CircleHelp,
   FileText,
@@ -29,6 +27,7 @@ import { ArchiveIncome } from "./archive-income";
 import { OffchainAccruals } from "./offchain-accruals";
 import { IncomeStatement } from "./income-statement";
 import { ReportingRefresh } from "./reporting-refresh";
+import { ReportingSidebar } from "./reporting-sidebar";
 import { portfolioReports } from "@/lib/report-data";
 import {
   API_DOC_URL,
@@ -156,48 +155,7 @@ export async function PrimeDashboard({
     <ReportingShell>
       <ReportingRefresh prime={prime} view={cashView ? "cash-flow" : balanceView ? "balance-sheet" : "income"}
         revision={dashboardRevision} />
-      <aside className="sidebar" id="reporting-sidebar">
-        <Link href="/" className="brand" aria-label="Soter Labs home">
-          <img
-            className="brand-mark"
-            src="/soter-labs.png"
-            width="29"
-            height="31"
-            alt=""
-          />
-          <span>Soter Labs</span>
-        </Link>
-        <div className="nav-label">PRIME REPORTS</div>
-        <nav aria-label="Prime agents">
-          {PRIMES.map((p) => !canAccess(access, p) ? (
-            <span key={p} className="prime-locked" role="link" aria-disabled="true">
-              <span className={`dot ${p}`} />
-              <span>{name(p)}</span>
-            </span>
-          ) : (
-            <Link
-              key={p}
-              href={individualReportHref(p, { view })}
-              className={!combined && prime === p ? "active" : ""}
-              aria-current={!combined && prime === p ? "page" : undefined}
-            >
-              <span className={`dot ${p}`} />
-              <span>{name(p)}</span>
-              {!combined && prime === p && <ChevronRight size={14} />}
-            </Link>
-          ))}
-        </nav>
-        <form className="sign-out" action={lockReports}>
-          <button type="submit">Sign out</button>
-        </form>
-        <div className="sidebar-bottom">
-          <Building2 size={23} />
-          <div>
-            <strong>Prime-agent reporting</strong>
-            <small>Financial reporting</small>
-          </div>
-        </div>
-      </aside>
+      <ReportingSidebar access={access} view={view} active={combined ? null : prime} />
       <div className="workspace">
         <header className="topbar">
           <span>

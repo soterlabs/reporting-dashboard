@@ -6,7 +6,7 @@ import type { DashboardView } from "@/lib/api";
 import type { Prime } from "@/lib/reporting";
 
 // Refresh server data without resetting filters, scroll or expanded rows.
-export function ReportingRefresh({ prime, view, revision }: { prime: Prime; view: DashboardView; revision?: string }) {
+export function ReportingRefresh({ prime, view, revision }: { prime: Prime | "sky-core"; view: DashboardView; revision?: string }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const busy = useRef(false);

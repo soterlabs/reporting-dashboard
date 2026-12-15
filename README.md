@@ -8,9 +8,22 @@ Each prime has a shareable page at `/primes/{prime}`. The root opens Spark. Thre
 
 - **Individual prime** — prime-agent reporting, with entity attribution pending confirmation.
 - **Prime group** — intended consolidation of a prime and its controlled entities; membership, ownership and eliminations remain TBD.
-- **Combined primes** — all prime agents at `/combined`; combined totals remain TBD pending reporting scope and inter-prime eliminations. Sky's own income and expenses are outside this dashboard.
+- **Combined primes** — all prime agents at `/combined`; combined totals remain TBD pending reporting scope and inter-prime eliminations. Sky's own income and expenses are in the separate Sky section.
 
-Each scope has an **Income statement** and **Portfolio positions** view. There are no daily-revenue or Sky-wide income screens.
+
+**Sky** — Sky's own perimeter at `/sky-core`, a peer of the primes rather than
+a prime: it is a public section with no password of its own, its own sidebar
+entry and Income Statement / Balance Sheet / Cash Flow tabs from the
+`/v3/reporting/sky-core/*` routes. The cash-flow tab is a deliberate
+placeholder until the operator writes that sheet (SC-001, SC-002). Statements
+follow the operator workbook basis: unavailable cells stay TBD, never zero;
+`estimate` quality marks the workbook's red-font cells; income totals are YTD
+while balance-sheet stocks and memos show the Latest month and are never
+summed. The balance-sheet view adds the memo disclosures (outside the balance
+sheet totals); the recomputed Check 1 balance control (assets less
+liabilities and equity) validates the report and is not shown as a panel.
+
+Each scope has an **Income statement** and **Portfolio positions** view. There are no daily-revenue screens.
 
 Income statements have January–December columns and YTD for an incomplete year, FY for a completed year. Expandable rows follow the requested Spark spreadsheet structure. The spreadsheet supplies presentation only: none of its sample amounts, principal balances or loan terms are used. Other primes use a common financial statement structure. Supporting allocation income is shown separately from the draft statement, without inventing classifications or totals.
 
@@ -51,6 +64,7 @@ Only reporting data is consumed, server-side:
 - `/v2/reporting/{prime}/latest` for the latest publication in an incomplete current month.
 - `/v2/reporting/{prime}/at/{cutoff}` for exact historical month ends.
 - `/v3/reporting/statements` and `/v3/reporting/portfolio` for approved financial components and tracked allocation aggregates.
+- `/v3/reporting/sky-core/statements` and `/v3/reporting/sky-core/balance-sheet` for Sky's own perimeter statements (operator workbook basis; the cash-flow route 404s until its sheet is written).
 
 `REPORTING_API_URL` defaults to `https://settle-api-production.up.railway.app`. No API key is currently required. Requests read stored publications and cannot start calculations. There are no settlement, blockchain or database dependencies. Spark’s and Grove’s approved provisional 2026 expenses additionally use a versioned local JSON snapshot; the application does not read spreadsheets at runtime.
 

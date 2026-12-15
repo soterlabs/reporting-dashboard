@@ -14,7 +14,7 @@ export function ReportPassword({ prime, view, switchAccess }: {
     <main className="password-screen">
       <section role="dialog" aria-modal="true" aria-labelledby="password-title" className="password-dialog">
         <h1 id="password-title">Sky Financials</h1>
-        {switchAccess && <p>Your password grants access to a different prime.</p>}
+        {switchAccess && <p>Your password grants access to a different report.</p>}
         <form action={action}>
           {prime && <input type="hidden" name="prime" value={prime} />}
           {view && <input type="hidden" name="view" value={view} />}
