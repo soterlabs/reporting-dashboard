@@ -3,10 +3,9 @@ import { localAccess } from "./local-access.ts";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { PASSWORD_VERIFIERS } from "./password-verifiers.ts";
-import type { Prime } from "./reporting.ts";
+import { canAccess, type AccessScope, type ReportSection } from "./report-scope.ts";
+export { canAccess, type AccessScope, type ReportSection };
 
-export type AccessScope = keyof typeof PASSWORD_VERIFIERS;
-export type ReportSection = Prime | "sky-core";
 const secure = process.env.NODE_ENV === "production";
 export const SESSION_COOKIE = secure ? "__Host-soter_reporting_session" : "soter_reporting_session";
 export const SESSION_OPTIONS = { httpOnly: true, secure, sameSite: "lax", path: "/" } as const;
@@ -27,8 +26,6 @@ function equalDigest(a: string, b: string) {
     timingSafeEqual(Buffer.from(a, "hex"), Buffer.from(b, "hex"));
 }
 
-// Sky Core is a public section: no password scope, no session requirement.
-// The primes' verification path is unchanged from main.
 function configured(scope: AccessScope, key: Buffer) {
   const variable = scope === "all" ? "ALL_PRIMES_PWD" : `${scope.toUpperCase()}_PWD`;
   const password = process.env[variable];
@@ -47,9 +44,9 @@ export function startSession(password: string) {
   return { scope: match, token: `${claims}.${digest(key, `session:${claims}:${PASSWORD_VERIFIERS[match]}`)}` };
 }
 
-export async function reportAccess(): Promise<AccessScope | null> {
+export async function reportAccess(section?: ReportSection): Promise<AccessScope | null> {
   const key = signingKey();
-  if (localAccess(process.env.NODE_ENV, process.env.REPORTING_LOCAL_ACCESS)) return "all";
+  if (section !== "sky-core" && localAccess(process.env.NODE_ENV, process.env.REPORTING_LOCAL_ACCESS)) return "all";
   const value = (await cookies()).get(SESSION_COOKIE)?.value;
   if (!key || !value || value.length > 100) return null;
   const [scope, expires, signature, extra] = value.split(".");
@@ -60,12 +57,8 @@ export async function reportAccess(): Promise<AccessScope | null> {
   return equalDigest(signature, expected) && configured(access, key) ? access : null;
 }
 
-export function canAccess(scope: AccessScope | null, section: ReportSection) {
-  return section === "sky-core" || scope === "all" || scope === section;
-}
-
 export async function reportAccessError(section: ReportSection) {
-  const access = await reportAccess();
+  const access = await reportAccess(section);
   if (canAccess(access, section)) return null;
   return Response.json({ error: access ? "This password does not grant access to this prime." : "Password required." },
     { status: access ? 403 : 401, headers: { "Cache-Control": "private, no-store" } });

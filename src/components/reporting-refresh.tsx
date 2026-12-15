@@ -31,6 +31,11 @@ export function ReportingRefresh({ prime, view, revision }: { prime: Prime | "sk
           const response = await fetch(`/api/reporting-revision?${query}`, {
             cache: "no-store", signal: AbortSignal.timeout(8000),
           });
+          // A different tab may have signed out or switched to a single prime.
+          if (active && prime === "sky-core" && (response.status === 401 || response.status === 403)) {
+            startTransition(() => router.refresh());
+            return;
+          }
           if (!response.ok) return;
           const current = await response.json() as { revision?: string; retained?: boolean };
           if (!active || !current.revision || current.retained || current.revision === revision) return;

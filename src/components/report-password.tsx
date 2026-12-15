@@ -2,10 +2,10 @@
 
 import { useActionState } from "react";
 import { unlockReports } from "@/app/report-access-actions";
-import type { Prime } from "@/lib/reporting";
+import type { ReportSection } from "@/lib/report-scope";
 
 export function ReportPassword({ prime, view, switchAccess }: {
-  prime?: Prime;
+  prime?: ReportSection;
   view?: string;
   switchAccess?: boolean;
 }) {
