@@ -1,5 +1,6 @@
 "use server";
 
+import { skyCoreReportHref } from "@/lib/sky-core-reports";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { SESSION_COOKIE, SESSION_OPTIONS, SESSION_SECONDS, canAccess, startSession } from "@/lib/report-access";
@@ -29,11 +30,15 @@ export async function unlockReports(_: string | null, form: FormData) {
     return "Incorrect password.";
   }
 
+  const requested = form.get("prime");
+  if (requested === "sky-core" && !canAccess(session.scope, requested))
+    return "This password does not grant access to Sky Core.";
+
   (await cookies()).set(SESSION_COOKIE, session.token, {
     ...SESSION_OPTIONS,
     maxAge: SESSION_SECONDS,
   });
-  const requested = form.get("prime");
+  if (requested === "sky-core") redirect(skyCoreReportHref(form.get("view")));
   const prime = typeof requested === "string" ? parsePrime(requested) : null;
   if (prime && canAccess(session.scope, prime))
     redirect(individualReportHref(prime, { view: form.get("view") }));

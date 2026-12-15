@@ -16,9 +16,6 @@ import {
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 
-// Sky Core is a public peer of the primes with its own section: its
-// statements come from the sky-core reporting routes without a password, and
-// its cash-flow tab holds a deliberate placeholder until the operator writes
 // the sheet.
 const YEAR = 2026;
 

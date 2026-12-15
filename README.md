@@ -11,9 +11,9 @@ Each prime has a shareable page at `/primes/{prime}`. The root opens Spark. Thre
 - **Combined primes** — all prime agents at `/combined`; combined totals remain TBD pending reporting scope and inter-prime eliminations. Sky's own income and expenses are in the separate Sky section.
 
 
-**Sky** — Sky's own perimeter at `/sky-core`, a peer of the primes rather than
-a prime: it is a public section with no password of its own, its own sidebar
-entry and Income Statement / Balance Sheet / Cash Flow tabs from the
+**Sky** — Only the shared `ALL_PRIMES_PWD` session can access `/sky-core`
+and its revision checks. The local development shortcut applies to primes only.
+Sky has its own sidebar entry and Income Statement / Balance Sheet / Cash Flow tabs from the
 `/v3/reporting/sky-core/*` routes. The cash-flow tab is a deliberate
 placeholder until the operator writes that sheet (SC-001, SC-002). Statements
 follow the operator workbook basis: unavailable cells stay TBD, never zero;

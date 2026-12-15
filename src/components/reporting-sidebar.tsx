@@ -6,8 +6,6 @@ import { name, PRIMES } from "@/lib/reporting";
 import Link from "next/link";
 import { Building2, ChevronRight } from "lucide-react";
 
-// Shared report navigation. Sky Core leads the list as a public peer of the
-// primes, not a prime: the entity/spark branches never treat it as one.
 export function ReportingSidebar({ access, view, active }: {
   access: AccessScope | null;
   view: View | SkyCoreView;
@@ -27,7 +25,12 @@ export function ReportingSidebar({ access, view, active }: {
       </Link>
       <div className="nav-label">PRIME REPORTS</div>
       <nav aria-label="Prime agents">
-        <Link
+        {!canAccess(access, "sky-core") ? (
+          <span className="prime-locked" role="link" aria-disabled="true">
+            <span className="dot sky-core" />
+            <span>Sky</span>
+          </span>
+        ) : <Link
           href={skyCoreReportHref(view)}
           className={active === "sky-core" ? "active" : ""}
           aria-current={active === "sky-core" ? "page" : undefined}
@@ -35,7 +38,7 @@ export function ReportingSidebar({ access, view, active }: {
           <span className="dot sky-core" />
           <span>Sky</span>
           {active === "sky-core" && <ChevronRight size={14} />}
-        </Link>
+        </Link>}
         {PRIMES.map((p) => !canAccess(access, p) ? (
           <span key={p} className="prime-locked" role="link" aria-disabled="true">
             <span className={`dot ${p}`} />
