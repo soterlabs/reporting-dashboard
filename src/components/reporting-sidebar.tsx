@@ -54,9 +54,9 @@ export function ReportingSidebar({ access, view, active }: {
           </Link>
         ))}
       </nav>
-      <form className="sign-out" action={lockReports}>
+      {access ? <form className="sign-out" action={lockReports}>
         <button type="submit">Sign out</button>
-      </form>
+      </form> : <Link className="sign-out" href="/">Sign in</Link>}
       <div className="sidebar-bottom">
         <Building2 size={23} />
         <div>

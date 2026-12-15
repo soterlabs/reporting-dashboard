@@ -433,7 +433,7 @@ export function validateSkyCoreReport(
       // Flows total as YTD over applicable months; missing months keep the
       // known sum instead of inventing a complete total.
       const applicable = periods.filter(
-        (p) => p.state === "complete" || p.state === "partial",
+        (p) => p.state === "complete" || p.state === "partial" || p.state === "unavailable",
       );
       const available = applicable.filter(
         (p) => line.values[p.key].status === "available",

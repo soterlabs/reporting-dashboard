@@ -1467,7 +1467,7 @@ footer {
   margin: 18px 12px 0;
 }
 
-.sign-out button {
+.sign-out button, a.sign-out {
   padding: 0;
   background: none;
   border: 0;

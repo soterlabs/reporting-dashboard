@@ -34,7 +34,7 @@ export async function SkyCoreDashboard({ view, access }: {
   const memoRows = report ? skyCoreMemoRows(report) : [];
   return (
     <ReportingShell>
-      <ReportingRefresh prime="sky-core" view={view} revision={report?.selection} />
+      {view !== "cash-flow" && <ReportingRefresh prime="sky-core" view={view} revision={report?.selection} />}
       <ReportingSidebar access={access} view={view} active="sky-core" />
       <div className="workspace">
         <header className="topbar">

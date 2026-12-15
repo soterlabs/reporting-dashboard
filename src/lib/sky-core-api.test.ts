@@ -226,3 +226,26 @@ test("Sky validators reject tampered hashes, wrong kinds, summed stocks, control
 
   assert.throws(() => validateSkyCoreReport(balanceFixture(), "balance", 2026, "not-the-selection"));
 });
+
+test("an unpublished closed month prevents a complete YTD", () => {
+  const doc = structuredClone(incomeFixture());
+  const first = doc.periods[0];
+  delete doc.source_manifest[first.revision!];
+  first.revision = null;
+  first.state = "unavailable";
+  const pin = JSON.parse(Buffer.from(doc.selection, "base64url").toString());
+  pin.revisions[0] = null;
+  doc.selection = Buffer.from(JSON.stringify(pin)).toString("base64url");
+  for (const row of doc.lines) {
+    row.values[first.key] = unpublished;
+    row.total = ytdTotal(row.values);
+  }
+  validateSkyCoreReport(rehash(doc), "income", 2026);
+  const total = doc.lines.find((row) => row.id === "income.net_income")!.total;
+  total.value = total.known_value;
+  total.known_value = null;
+  total.status = "available";
+  total.reason = null;
+  total.source_refs = ["sky-core:Income Statement - Sky Core:A1"];
+  assert.throws(() => validateSkyCoreReport(rehash(doc), "income", 2026), /annual total/);
+});

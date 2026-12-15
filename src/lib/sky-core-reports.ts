@@ -38,8 +38,7 @@ export function skyCoreMonths(
           ...month,
           state:
             period.state === "future" ||
-            period.state === "not_applicable" ||
-            period.state === "unavailable"
+            period.state === "not_applicable"
               ? "future"
               : "complete",
           cutoff: period.month_end,
