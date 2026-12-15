@@ -1,4 +1,5 @@
 import "server-only";
+import { localAccess } from "./local-access.ts";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
 import { PASSWORD_VERIFIERS } from "./password-verifiers.ts";
@@ -45,8 +46,8 @@ export function startSession(password: string) {
 
 export async function reportAccess(): Promise<AccessScope | null> {
   const key = signingKey();
-  if (process.env.NODE_ENV !== "production" && process.env.REPORTING_LOCAL_ACCESS === "all") return "all";
-    const value = (await cookies()).get(SESSION_COOKIE)?.value;
+  if (localAccess(process.env.NODE_ENV, process.env.REPORTING_LOCAL_ACCESS)) return "all";
+  const value = (await cookies()).get(SESSION_COOKIE)?.value;
   if (!key || !value || value.length > 100) return null;
   const [scope, expires, signature, extra] = value.split(".");
   if (!signature || extra !== undefined || !/^\d{10}$/.test(expires) ||
