@@ -1064,27 +1064,36 @@ export function financialLine(
   report: FinancialStatement | null | undefined,
   id: string,
 ) {
-  const rollups: Record<string, string> = {
-    demand: "statement.demand",
-    interest: "statement.interest",
-    rewards: "statement.rewards",
-    "noninterest-income": "statement.noninterest_income",
-    "interest-expense": "statement.funding",
-    "net-interest": "statement.net_interest",
-    "net-revenue": "statement.net_revenue",
-    "noninterest-expense": "statement.noninterest_expense",
-    "net-income": "statement.net_income",
-    gains: "statement.gains",
-    protocol: "fees.sparklend",
-    curator: "fees.curator",
-    "allocation-0": "statement.family.sparklend",
-    "allocation-1": "statement.family.aave_v3",
-    "allocation-2": "statement.family.morpho_vaults",
-    "allocation-3": "statement.family.maple",
-    "allocation-4": "statement.family.arkis",
+  // Spark rollup policies publish statement.interest/funding/net_interest;
+  // entity event reports publish statement.investment_income/cost_of_capital/
+  // net_interest_income for the same sheet rows. Resolve in order so each
+  // policy family keeps its own subtotal, never another's.
+  const rollups: Record<string, string[]> = {
+    demand: ["statement.demand"],
+    interest: ["statement.interest", "statement.investment_income"],
+    rewards: ["statement.rewards"],
+    "noninterest-income": ["statement.noninterest_income"],
+    "interest-expense": ["statement.funding", "statement.cost_of_capital"],
+    "net-interest": ["statement.net_interest", "statement.net_interest_income"],
+    "net-revenue": ["statement.net_revenue"],
+    "noninterest-expense": ["statement.noninterest_expense"],
+    "net-income": ["statement.net_income"],
+    gains: ["statement.gains"],
+    protocol: ["fees.sparklend"],
+    curator: ["fees.curator"],
+    "allocation-0": ["statement.family.sparklend"],
+    "allocation-1": ["statement.family.aave_v3"],
+    "allocation-2": ["statement.family.morpho_vaults"],
+    "allocation-3": ["statement.family.maple"],
+    "allocation-4": ["statement.family.arkis"],
   };
-  if (report && rollupPolicies.includes(report.policy_version) && rollups[id])
-    return report.lines.find((l) => l.id === rollups[id]);
+  if (report && rollupPolicies.includes(report.policy_version) && rollups[id]) {
+    for (const statementId of rollups[id]) {
+      const line = report.lines.find((l) => l.id === statementId);
+      if (line) return line;
+    }
+    return undefined;
+  }
   return report?.lines.find((l) => l.id === (bindings[id] || id));
 }
 
