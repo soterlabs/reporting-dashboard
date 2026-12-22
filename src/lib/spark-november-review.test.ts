@@ -71,3 +71,27 @@ test("the reviewed duplicate settlement charge accepts policy provenance", () =>
   policyCell.source_paths[0] = "unrelated-policy";
   assert.throws(() => validateStatement(doc, "spark", 2026), /policy evidence/);
 });
+
+test("Spark's compensation splits into cash and SPK, and the Adjusted block leaves own-token expenses out",()=>{
+ const reviewed=validateStatement(read("spark-november-review"),"spark",2026);
+ const r=withPrimeExpenses("spark",2026,reviewed,undefined,undefined,undefined,"2026-10-31")!;
+ const rows=r.statement_rows!;
+ const amount=(id:string,m:string)=>metricAmount(r.lines.find(l=>l.id===id)!.values[m]);
+ assert.deepEqual(rows.filter(row=>row.parent==="expenses.compensation").map(row=>[row.label,row.metric_id]),
+  [["Cash","dashboard.compensation_cash"],["Prime tokens","expenses.compensation.spk"]]);
+ assert.deepEqual(rows.slice(rows.findIndex(row=>row.id==="adjusted")).map(row=>row.label),
+  ["Adjusted: excludes Prime token expenses","Total expenses","Less: Prime token expenses","Compensation and benefits","Prime token incentives","Token liquidity and listing costs","Adjusted expenses","Adjusted net income"]);
+ for(let n=1;n<=10;n++){
+  const m=`2026-${String(n).padStart(2,"0")}`;
+  // Cash plus SPK is the published compensation; the adjustment is the SPK, the own-token incentives and listing costs.
+  assert.ok(new D(amount("dashboard.compensation_cash",m)!).plus(amount("expenses.compensation.spk",m)!).eq(amount("expenses.compensation",m)!));
+  const less=new D(amount("expenses.compensation.spk",m)!).plus(amount("expenses.prime_token",m)!).plus(amount("expenses.liquidity",m)!).neg();
+  assert.ok(less.eq(amount("dashboard.adjusted.less",m)!));
+  assert.ok(new D(amount("expenses.total",m)!).plus(less).eq(amount("dashboard.adjusted.expenses",m)!));
+  assert.ok(new D(amount("dashboard.net_income",m)!).minus(less).eq(amount("dashboard.adjusted.net_income",m)!));
+ }
+ // Net income stays unavailable where expenses are missing, and so does Adjusted net income.
+ assert.equal(amount("dashboard.adjusted.net_income","2026-11"),null);
+ // Every expense row is a Sheet row shown even when nil.
+ assert.ok(rows.slice(rows.findIndex(row=>row.id==="expenses")+1).every(row=>row.kind==="section"||(row as {always?:boolean}).always===true));
+});
