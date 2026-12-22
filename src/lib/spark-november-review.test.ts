@@ -139,6 +139,41 @@ test("the Sheet's Other income rows (D-259, D-284, D-028, D-308) accept their de
   assert.throws(() => validateStatement(doc, "spark", 2026), /policy evidence/);
 });
 
+test("the Sheet's allocation revenue rows (D-056, D-047, D-063) accept their decisions' provenance", () => {
+  const doc = read("spark-november-review");
+  const source = doc.lines.find((line: {id: string}) => line.id === "revaluation.free_eth");
+  const rows: [string, string][] = [
+    ["investment.susdc", "accounting-reference:D-056"],
+    ["investment.morpho.xlayer_blue_chip_usdc", "accounting-reference:D-047"],
+    ["investment.amm.uniswap_v4.usdt_usds_uncharged", "accounting-reference:D-063"],
+  ];
+  const cells = rows.map(([id, decision]) => {
+    const cell = {
+      ...source.values["2026-10"],
+      value: "153236.93", known_value: null, status: "available", recognition: "accrual",
+      basis: "approved_sheet_allocations_by_month",
+      source_paths: [decision, "d".repeat(64)],
+    };
+    delete cell.source_ref;
+    delete cell.source_refs;
+    doc.lines.push({
+      id, label: id,
+      values: {
+        ...Object.fromEntries(doc.periods.map(({key, state}: {key: string, state: string}) => [
+          key, {...cell, value: state === "future" ? null : "0", status: state === "future" ? "future" : "available"},
+        ])),
+        "2026-10": cell,
+      },
+      total: {...cell},
+    });
+    return cell;
+  });
+  const lines = validateStatement(doc, "spark", 2026).lines;
+  for (const [id] of rows) assert.equal(metricAmount(lines.find((l) => l.id === id)!.values["2026-10"]), "153236.93");
+  cells[2].basis = "approved_sheet_other_income_by_month";
+  assert.throws(() => validateStatement(doc, "spark", 2026), /policy evidence/);
+});
+
 test("Spark's compensation splits into cash and SPK, and the Adjusted block leaves own-token expenses out",()=>{
  const reviewed=validateStatement(read("spark-november-review"),"spark",2026);
  const r=withPrimeExpenses("spark",2026,reviewed,undefined,undefined,undefined,"2026-10-31")!;

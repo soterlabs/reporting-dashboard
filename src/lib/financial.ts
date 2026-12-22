@@ -544,6 +544,18 @@ const SPARK_POLICY_LINES: Record<string, {basis: string; decision: string; recog
     basis: "approved_sheet_other_income_by_month",
     decision: "accounting-reference:D-308",
   },
+  "investment.susdc": {
+    basis: "approved_sheet_allocations_by_month",
+    decision: "accounting-reference:D-056",
+  },
+  "investment.morpho.xlayer_blue_chip_usdc": {
+    basis: "approved_sheet_allocations_by_month",
+    decision: "accounting-reference:D-047",
+  },
+  "investment.amm.uniswap_v4.usdt_usds_uncharged": {
+    basis: "approved_sheet_allocations_by_month",
+    decision: "accounting-reference:D-063",
+  },
 };
 
 export function validateStatement(
