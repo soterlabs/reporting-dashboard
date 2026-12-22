@@ -302,16 +302,19 @@ export async function balanceSheetReport(prime: Prime, year: number, revision?: 
   return financialRead<BalanceSheetReport>(`/v3/reporting/balance-sheet?${new URLSearchParams({prime,year:String(year),...(revision?{revision}:{})})}`,v=>validateBalanceSheet(v,prime,year,revision));
 }
 
-// Sky Core statements: the perimeter is the path (no prime parameter). The
-// cash-flow route deliberately 404s until the operator writes its sheet, so
-// only the income and balance publications are fetched here.
+// Sky Core statements: the perimeter is the path (no prime parameter).
+const SKY_CORE_ROUTE: Record<SkyCoreKind, string> = {
+  income: "statements",
+  balance: "balance-sheet",
+  cash_flow: "cash-flow",
+};
 export async function skyCoreReport(
   kind: SkyCoreKind,
   year: number,
   revision?: string,
 ): Promise<FinancialRead<SkyCoreReport>> {
   return financialRead<SkyCoreReport>(
-    `/v3/reporting/sky-core/${kind === "income" ? "statements" : "balance-sheet"}?${new URLSearchParams({ year: String(year), ...(revision ? { revision } : {}) })}`,
+    `/v3/reporting/sky-core/${SKY_CORE_ROUTE[kind]}?${new URLSearchParams({ year: String(year), ...(revision ? { revision } : {}) })}`,
     (value) => validateSkyCoreReport(value, kind, year, revision),
   );
 }

@@ -1,11 +1,11 @@
 // Server-side validation of the Sky Core statement API contract. Sky Core is
 // the protocol's own perimeter (operator workbook basis): a peer of the prime
-// agents, not a prime — no prime parameter, its own selection token, and the
-// cash-flow route deliberately 404s until the operator writes its sheet.
+// agents, not a prime — no prime parameter and its own selection token. Income
+// and cash flow are flows (YTD totals); the balance sheet is stocks (Latest).
 import { createHash } from "node:crypto";
 import Decimal from "decimal.js";
 
-export type SkyCoreKind = "income" | "balance";
+export type SkyCoreKind = "income" | "balance" | "cash_flow";
 export type SkyCoreStatus =
   | "available"
   | "unavailable"
@@ -93,7 +93,7 @@ export interface SkyCoreReport {
   perimeter: "sky-core";
   basis: "operator_workbook";
   kind: SkyCoreKind;
-  statement: "income-statement" | "balance-sheet";
+  statement: "income-statement" | "balance-sheet" | "cash-flow";
   year: number;
   policy_version: "sky-core.statements.v1";
   as_of: string;
@@ -117,6 +117,18 @@ export interface SkyCoreReport {
 // Python's annual projection sums available flow months with Decimal(prec=28).
 // A higher-precision client sum can only drift far below a cent; compare with
 // an absolute tolerance tighter than any displayed rounding.
+const STATEMENT: Record<SkyCoreKind, SkyCoreReport["statement"]> = {
+  income: "income-statement",
+  balance: "balance-sheet",
+  cash_flow: "cash-flow",
+};
+
+// Cash flow Check 1 inputs: the four balances the statement explains, at the
+// month's start and end, and the statement's own net increase.
+const CASH_FLOW_NET = "cashflow.net_increase_decrease_in_capital_and_stablecoin_balances";
+const CASH_FLOW_BEGIN = "cashflow.control.balances_beginning_of_period";
+const CASH_FLOW_END = "cashflow.control.balances_end_of_period";
+
 const D = Decimal.clone({ precision: 100, rounding: Decimal.ROUND_HALF_EVEN });
 const FLOW_TOLERANCE = "1e-9";
 const hash = /^[a-f0-9]{64}$/;
@@ -272,8 +284,7 @@ export function validateSkyCoreReport(
       doc.perimeter === "sky-core" &&
       doc.basis === "operator_workbook" &&
       doc.kind === kind &&
-      doc.statement ===
-        (kind === "income" ? "income-statement" : "balance-sheet") &&
+      doc.statement === STATEMENT[kind] &&
       doc.year === year &&
       doc.policy_version === "sky-core.statements.v1" &&
       typeof doc.quality_note === "string" &&
@@ -345,9 +356,9 @@ export function validateSkyCoreReport(
     "memos",
   );
   requireValue(
-    kind === "balance"
-      ? Array.isArray(doc.controls)
-      : doc.controls === undefined,
+    kind === "income"
+      ? doc.controls === undefined
+      : Array.isArray(doc.controls),
     "controls",
   );
   const rows: SkyCoreLine[] =
@@ -426,10 +437,10 @@ export function validateSkyCoreReport(
     }
     const total = metric(line.total, `${where} total`);
     requireValue(
-      line.total.display === (kind === "income" ? "YTD" : "Latest"),
+      line.total.display === (kind === "balance" ? "Latest" : "YTD"),
       `${where} total display`,
     );
-    if (kind === "income") {
+    if (kind !== "balance") {
       // Flows total as YTD over applicable months; missing months keep the
       // known sum instead of inventing a complete total.
       const applicable = periods.filter(
@@ -592,6 +603,87 @@ export function validateSkyCoreReport(
                 .minus(ratio)
                 .abs()
                 .lte(ratio.abs().times("1e-9").plus(FLOW_TOLERANCE)),
+            "control ratio",
+          );
+          const reported = new D(control.gap_pct!);
+          const expected = reported.lte(new D("0.01"))
+            ? "good"
+            : reported.lt(new D("0.03"))
+              ? "okay"
+              : "bad";
+          requireValue(control.status === expected, "control status");
+        } else {
+          requireValue(
+            control.status === "n/a" && control.gap_pct === undefined,
+            "control status",
+          );
+        }
+      } else {
+        requireValue(
+          control.status === "n/a" &&
+            control.gap === undefined &&
+            control.gap_pct === undefined,
+          "control coverage",
+        );
+      }
+    }
+  }
+
+  if (kind === "cash_flow") {
+    const net = byId.get(CASH_FLOW_NET);
+    requireValue(net, "control rows");
+    requireValue(
+      doc.controls!.length === 12 &&
+        doc.controls!.every(
+          (c, i) => c && c.month === periods[i].key && c.state === periods[i].state,
+        ),
+      "control calendar",
+    );
+    for (const control of doc.controls!) {
+      const period = periods.find((p) => p.key === control.month)!;
+      if (control.workbook !== undefined)
+        requireValue(
+          control.workbook &&
+            typeof control.workbook === "object" &&
+            Object.values(control.workbook).every((v) => typeof v === "string"),
+          "workbook control cells",
+        );
+      if (period.revision === null) {
+        requireValue(
+          control.gap === undefined &&
+            control.gap_pct === undefined &&
+            control.status === undefined &&
+            control.workbook === undefined,
+          "control coverage",
+        );
+        continue;
+      }
+      // Recomputed by the API: the balances' change less the statement's net
+      // increase, over the end-of-period balance.
+      const begin = control.workbook?.[CASH_FLOW_BEGIN];
+      const end = control.workbook?.[CASH_FLOW_END];
+      const n = net!.values[control.month];
+      if (
+        begin !== undefined && decimalString.test(begin) &&
+        end !== undefined && decimalString.test(end) &&
+        n.status === "available"
+      ) {
+        const gap = new D(end).minus(begin).minus(n.value!);
+        requireValue(
+          control.gap !== undefined &&
+            decimalString.test(control.gap) &&
+            new D(control.gap).minus(gap).abs().lte(FLOW_TOLERANCE),
+          "control gap",
+        );
+        if (!new D(end).isZero()) {
+          const ratio = gap.abs().div(new D(end).abs());
+          requireValue(
+            control.gap_pct !== undefined &&
+              decimalString.test(control.gap_pct) &&
+              new D(control.gap_pct)
+                .minus(ratio)
+                .abs()
+                .lte(ratio.times("1e-9").plus(FLOW_TOLERANCE)),
             "control ratio",
           );
           const reported = new D(control.gap_pct!);

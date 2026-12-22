@@ -1,4 +1,5 @@
 import { latestDashboardRevision, latestSkyCoreRevision } from "@/lib/api";
+import { skyCoreKind } from "@/lib/sky-core-reports";
 import { parsePrime } from "@/lib/prime-reports";
 import { reportAccessError } from "@/lib/report-access";
 
@@ -11,9 +12,7 @@ export async function GET(request: Request) {
   if (section === "sky-core") {
     const denied = await reportAccessError(section);
     if (denied) return denied;
-    if (view === "cash-flow")
-      return Response.json({ error: "Unsupported statement" }, { status: 400 });
-    const result = await latestSkyCoreRevision(view === "income" ? "income" : "balance", 2026);
+    const result = await latestSkyCoreRevision(skyCoreKind(view), 2026);
     return Response.json({ revision: result.revision, retained: result.retained }, {
       status: result.revision ? 200 : 503,
       headers: { "Cache-Control": "private, no-store" },

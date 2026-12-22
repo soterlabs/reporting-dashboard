@@ -226,21 +226,23 @@ export function SkyCoreMemos({ report, rows, months, retained }: {
   );
 }
 
-// The cash-flow tab keeps the three-tab shape of the prime sections. The
-// reporting API deliberately returns no Sky Core cash flow publication yet.
-export function SkyCoreCashFlow() {
+// Cash flow: flows, YTD totals like the income statement. The Check 1 block
+// is reconciliation, not a statement line, and stays out of the table.
+export function SkyCoreCashFlow({ report, rows, months, retained }: {
+  report: SkyCoreReport | null;
+  rows: StatementLine[];
+  months: Month[];
+  retained?: boolean;
+}) {
   return (
-    <section className="panel">
-      <div className="panel-heading">
-        <div>
-          <h2 className="statement-title">Sky cash flow statement</h2>
-        </div>
-      </div>
-      <p className="panel-note">
-        <span className="tbd">TBD</span> · Not yet available. Sky's cash flow
-        sheet is not yet written (SC-001, SC-002); the reporting API returns no
-        cash flow publication for Sky.
-      </p>
-    </section>
+    <SkyCoreTable
+      report={report}
+      rows={rows}
+      lines={report?.lines ?? []}
+      months={months}
+      title="Sky cash flow statement"
+      note="Operator workbook figures, indirect method. Explains the month's change in four balances together: the surplus buffer, genesis capital in the SubProxies, cash, and Sky's own USDS, sUSDS and DAI. Moving money between them is not a row. YTD sums the published months."
+      retained={retained}
+    />
   );
 }
