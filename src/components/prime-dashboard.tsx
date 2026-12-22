@@ -227,7 +227,7 @@ export async function PrimeDashboard({
               A newer source correction is awaiting financial publication.
             </p>
           )}
-          <FinancialLegend coverage={view === "income"} />
+          <FinancialLegend coverage={!marginView} />
           {marginView ? <MarginsStatement report={margins?.report} months={months} message={margins?.message} retained={margins?.retained}/> : balanceView ? <BalanceSheetStatement key={`balance-sheet:${prime}:${year}`} months={months} report={balanceSheet?.report} retained={balanceSheet?.retained} message={balanceSheet?.message}/> : view === "reconciliation" ? <CashFlowStatement reconciliationOnly key={`reconciliation:${prime}:${year}`} prime={prime} year={year} months={months} report={cashFlow?.report} retained={cashFlow?.retained} message={cashFlow?.message} /> : view === "cash-flow" ? <CashFlowStatement key={`cash-flow:${prime}:${year}`} prime={prime} year={year} months={months} report={cashFlow?.report} retained={cashFlow?.retained} message={cashFlow?.message} /> : view === "income" ? (
             <>
               <IncomeStatement
