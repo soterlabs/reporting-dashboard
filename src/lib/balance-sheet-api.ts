@@ -70,7 +70,8 @@ export function validateBalanceSheet(value:unknown,prime:Prime,year:number,revis
    for(const ref of cell.source_refs!) {
     const source=doc.source_manifest[ref];
     if(source.cutoff!==p.actual_cutoff)requireValue(
-      ["current_earnings","token_awards","buybacks_equity","total_equity","liabilities_equity"].includes(row.id)&&source.kind==="cash"&&p.actual_cutoff!==null&&source.cutoff<=p.actual_cutoff,
+      // Equity read from the cash-flow income (Retained earnings holds this year's net income).
+      ["current_earnings","retained_earnings","token_awards","buybacks_equity","total_equity","liabilities_equity"].includes(row.id)&&source.kind==="cash"&&p.actual_cutoff!==null&&source.cutoff<=p.actual_cutoff,
       "mixed closing cutoffs");
    }
    if(row.kind==="section")requireValue(metricAmount(cell)===null&&row.components.length===0,"section amounts");
