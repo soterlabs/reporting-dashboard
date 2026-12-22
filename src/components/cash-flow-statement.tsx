@@ -1,5 +1,4 @@
 "use client";
-import { statementDisplayLabel } from "@/lib/statement-labels";
 import { useState, type CSSProperties } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { cashFlowStatementRows } from "@/lib/cash-flow-rows";
@@ -17,7 +16,7 @@ import { cashReconciliationRows, cashReconciliationStatus, cashReconciliationPer
 export function CashFlowStatement({ prime, year, months, report, retained = false, message, reconciliationOnly = false }: {
   prime: Prime; year: number; months: Month[]; report?: CashFlowReport | null; retained?: boolean; message?: string | null; reconciliationOnly?: boolean;
 }) {
-  const rows: StatementLine[] = report ? cashFlowStatementRows(report) : cashFlowLayout().map(row=>({...row,label:statementDisplayLabel(row.id,row.label)}));
+  const rows: StatementLine[] = report ? cashFlowStatementRows(report) : cashFlowLayout();
   const groups=collapsedStatementGroups(rows);
   const [expanded,setExpanded]=useState<Set<string>>(()=>new Set());
   const title=name(prime);

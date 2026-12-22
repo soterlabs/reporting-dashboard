@@ -5,7 +5,6 @@ import type {
   SkyCoreMetric,
   SkyCoreReport,
 } from "./sky-core-api.ts";
-import { statementDisplayLabel } from "./statement-labels.ts";
 import { nonemptyStatementRows } from "./statement-row-visibility.ts";
 import type { Evidence } from "./number-confidence.ts";
 import type { Metric } from "./financial.ts";
@@ -97,7 +96,7 @@ export function skyCoreStatementLines(report: SkyCoreReport): StatementLine[] {
     )
     .map((row) => ({
       id: row.id,
-      label: statementDisplayLabel(row.id, row.label),
+      label: row.label,
       parent: row.parent || undefined,
       level: row.depth,
       kind: statementRowKind(row.kind),
@@ -135,7 +134,7 @@ export function skyCoreMemoRows(report: SkyCoreReport): StatementLine[] {
       (highlightedMemo[line.id] || highlightedMemoPattern.test(line.id));
     return {
       id: line.id,
-      label: statementDisplayLabel(line.id, line.label),
+      label: line.label,
       parent:
         compared && line.kind !== "section"
           ? undefined
