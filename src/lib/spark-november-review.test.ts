@@ -72,6 +72,33 @@ test("the reviewed duplicate settlement charge accepts policy provenance", () =>
   assert.throws(() => validateStatement(doc, "spark", 2026), /policy evidence/);
 });
 
+test("the settlement re-run left out of the Base rate (D-291) accepts its decision's provenance", () => {
+  const doc = read("spark-november-review");
+  const source = doc.lines.find((line: {id: string}) => line.id === "revaluation.free_eth");
+  const policyCell = {
+    ...source.values["2026-06"],
+    value: "-53607.89", known_value: null, status: "available", recognition: "accrual",
+    basis: "approved_D291_rerun_excluded_by_earning_month",
+    source_paths: ["accounting-reference:D-291", "b".repeat(64)],
+  };
+  delete policyCell.source_ref;
+  delete policyCell.source_refs;
+  doc.lines.push({
+    id: "funding.sky.rerun_after_settlement",
+    label: "Re-run after settlement, left out",
+    values: {
+      ...Object.fromEntries(doc.periods.map(({key, state}: {key: string, state: string}) => [
+        key, {...policyCell, value: null, status: state === "future" ? "future" : "unavailable"},
+      ])),
+      "2026-06": policyCell,
+    },
+    total: {...policyCell, value: null, known_value: "-53607.89", status: "partial"},
+  });
+  assert.equal(metricAmount(validateStatement(doc, "spark", 2026).lines.at(-1)!.values["2026-06"]), "-53607.89");
+  policyCell.source_paths[0] = "accounting-reference:D-258";
+  assert.throws(() => validateStatement(doc, "spark", 2026), /policy evidence/);
+});
+
 test("Spark's compensation splits into cash and SPK, and the Adjusted block leaves own-token expenses out",()=>{
  const reviewed=validateStatement(read("spark-november-review"),"spark",2026);
  const r=withPrimeExpenses("spark",2026,reviewed,undefined,undefined,undefined,"2026-10-31")!;
