@@ -43,3 +43,14 @@ test("Skybase's two empty streams disappear without hiding nonzero gains or chan
  assert(rows.some(r=>r.metricId==="statement.gains"));
  assert.equal(JSON.stringify(report),before);
 });
+
+test("a statement row the Sheet shows on every prime stays visible with no amount",()=>{
+ const report=source();
+ report.lines.push({...structuredClone(report.lines.find(l=>l.id==="revenue.curator_fees")!),id:"visibility.nil"});
+ for(const cell of Object.values(report.lines.at(-1)!.values))if(cell.status!=="future")Object.assign(cell,{value:"0",known_value:null,status:"available"});
+ const row={id:"nil",label:"Nil",parent:null,depth:1,kind:null,metric_id:"visibility.nil"};
+ report.statement_rows=[{id:"revenue",label:"Revenue",parent:null,depth:0,kind:"section",metric_id:null},row];
+ assert.deepEqual(statementLines("skybase","individual",report).map(r=>r.id),["revenue"]);
+ report.statement_rows[1]={...row,always:true};
+ assert.deepEqual(statementLines("skybase","individual",report).map(r=>r.id),["revenue","nil"]);
+});

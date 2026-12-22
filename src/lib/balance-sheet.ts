@@ -55,7 +55,7 @@ export function comparableBalanceSheet(report:BalanceSheetReport):BalanceSheetRe
 }
 export function balanceSheetRows(report:BalanceSheetReport):StatementLine[]{
  const doc=comparableBalanceSheet(report);
- const rows=doc.lines.map(r=>({id:r.id,label:r.label,parent:doc.lines.find(parent=>parent.id===r.parent)?.kind==="section"?undefined:r.parent||undefined,level:r.depth,kind:r.kind||undefined}));
+ const rows=doc.lines.map(r=>({id:r.id,label:r.label,parent:doc.lines.find(parent=>parent.id===r.parent)?.kind==="section"?undefined:r.parent||undefined,level:r.depth,kind:r.kind||undefined,...(r.always===true?{always:true}:{})}));
  const checks=new Set(doc.lines.filter(r=>(r as typeof r & {check?:boolean}).check===true).map(r=>r.id));
  return nonemptyStatementRows(rows,doc.periods,row=>doc.lines.find(line=>line.id===row.id),checks);
 }

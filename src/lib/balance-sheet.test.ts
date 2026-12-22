@@ -150,3 +150,12 @@ test("the derived residual and its CSV retain estimate quality and both totals' 
  assert.equal(JSON.parse(String(csvGap[header.indexOf("Monthly quality")]))[month],"estimate");
  assert.deepEqual(JSON.parse(String(csvGap[header.indexOf("Monthly metric source references")]))[month],refs);
 });
+
+test("a line the Sheet shows on every prime stays visible when nil; other nil lines stay hidden",()=>{
+ const d=validateBalanceSheet(fixture(),"spark",2026);
+ const nil=d.lines.find(l=>l.id==="savings.eliminations")!;
+ assert.ok(Object.values(nil.values).every(c=>metricAmount(c)===null||new Decimal(metricAmount(c)!).isZero()));
+ assert.ok(!balanceSheetRows(d).some(r=>r.id===nil.id));
+ nil.always=true;
+ assert.ok(balanceSheetRows(d).some(r=>r.id===nil.id));
+});

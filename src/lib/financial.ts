@@ -149,6 +149,7 @@ export interface FinancialStatement {
     depth: number;
     kind: "section" | "subtotal" | "total" | null;
     metric_id: string | null;
+    always?: boolean;
   }[];
 }
 export interface ArchiveIncome {
