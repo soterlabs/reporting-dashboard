@@ -132,7 +132,7 @@ export function IncomeStatement({
                         {row.label}
                         {row.id === "net-income" && (
                           <small className="net-income-formula">
-                            Total net revenue − Total noninterest expense
+                            Total net revenue − Total expenses
                           </small>
                         )}
                       </span>

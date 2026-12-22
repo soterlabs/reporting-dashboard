@@ -40,6 +40,25 @@ test("only relevant Spark 2026 expense rows are included; controls reconcile wit
     }
 });
 
+test("expenses follow the Sheet rows: DR paid to partners inside Incentives expense, Other expenses in Sheet order, Total expenses", () => {
+  const r = withSparkExpenses("spark", 2026, input(), calendar)!;
+  const rows = r.statement_rows!.slice(r.statement_rows!.findIndex(row => row.id === "expenses"));
+  const under = (parent: string) => rows.filter(row => row.parent === parent).map(row => row.metric_id);
+  assert.deepEqual(rows.filter(row => row.depth === 1).map(row => row.id), ["operating", "incentives", "other-expenses"]);
+  assert.equal(rows.find(row => row.id === "incentives")!.metric_id, "dashboard.incentives_expense");
+  assert.deepEqual(under("incentives"), ["expenses.prime_token", "expenses.stablecoin", "expenses.distribution"]);
+  assert.deepEqual(under("other-expenses"), ["expenses.liquidity", "expenses.custody", "expenses.licence"]);
+  assert.equal(rows.find(row => row.id === "distribution")!.label, "Distribution Rewards (DR) paid to partners");
+  assert.deepEqual(rows.slice(-2).map(row => [row.label, row.metric_id]), [["Total expenses", "expenses.total"], ["Net income", "dashboard.net_income"]]);
+  // A regrouping, not a new figure: the incentives subtotal is its two rows, and the total is unchanged.
+  for (let i = 1; i <= 10; i++) {
+    const m = `2026-${String(i).padStart(2, "0")}`;
+    const sum = new D(line(r, "expenses.incentives").values[m].value!).plus(line(r, "expenses.distribution").values[m].value!);
+    assert.equal(line(r, "dashboard.incentives_expense").values[m].value, sum.toString());
+  }
+  assert.equal(line(r, "expenses.total").values["2026-10"].value, "928282");
+});
+
 test("API revenue, funding, original expense placeholders, source manifest and hashes remain untouched", () => {
   const original=input(), before=structuredClone(original);
   const r=withSparkExpenses("spark",2026,original,calendar)!;

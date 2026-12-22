@@ -1,4 +1,3 @@
-import { statementDisplayLabel } from "./statement-labels.ts";
 import { sparkStatementPolicies } from "./financial-policies.ts";
 import { sheetStatementLines } from "./statement-layout.ts";
 import type { FinancialStatement } from "./financial.ts";
@@ -138,7 +137,7 @@ export function statementLines(
   let rows: StatementLine[] = apiLayout
     ? apiLayout.map((r) => ({
         id: r.id,
-        label: statementDisplayLabel(r.id, r.label),
+        label: r.label,
         parent: r.parent || undefined,
         level: r.depth,
         kind: r.kind || undefined,

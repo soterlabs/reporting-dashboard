@@ -13,6 +13,13 @@ import type { Prime } from "./reporting.ts";
 const D = Decimal.clone({ precision: 100 });
 const POLICY = "dashboard.spark-expenses.v1";
 const ROOTS = ["expenses.operating", "expenses.incentives", "expenses.distribution", "expenses.other"];
+// The Sheet's expense rows (accounting-reference is_layout.py): Incentives expense (L13) holds
+// Distribution Rewards (DR) paid to partners (L14), and Other expenses (L15) lists token liquidity
+// (L15c, with Spark's launch liquidity), custody (L15b), then the protocol licence (L15a).
+const INCENTIVES = "dashboard.incentives_expense";
+const OTHER_ORDER = ["expenses.liquidity", "expenses.launch_liquidity", "expenses.custody", "expenses.licence"];
+const LABELS: Record<string, string> = { "expenses.distribution": "Distribution Rewards (DR) paid to partners", "expenses.total": "Total expenses" };
+const ROW_IDS: Record<string, string> = { "expenses.operating": "operating", "expenses.incentives": "incentives", "expenses.other": "other-expenses", "expenses.distribution": "distribution" };
 const months = Array.from({ length: 12 }, (_, i) => `2026-${String(i + 1).padStart(2, "0")}`);
 type SourceLine = { id: string; label: string; parent: string | null; source_row: number; values: Record<string, string | null> };
 export interface ExpenseSnapshot {
@@ -125,6 +132,7 @@ export function withPrimeExpenses(prime: Prime, year: number, input: FinancialSt
   const additionalLaunch = launch && !data.lines.some(l=>l.id === launch.id) ? launch : undefined;
   if (additionalLaunch) data.lines.push({id:additionalLaunch.id,label:additionalLaunch.label,parent:"expenses.other",source_row:26,
     values:Object.fromEntries(months.map(m=>[m,metricAmount(additionalLaunch.values[m])]))});
+  for (const l of data.lines) l.label = LABELS[l.id] ?? l.label;
   check(data.prime===prime,"expense snapshot perimeter differs");
   check(!input?.dashboard_composition, "composition requires the original API input");
   check(!input || (input.prime === prime && input.year === year), "API input perimeter differs");
@@ -173,6 +181,11 @@ export function withPrimeExpenses(prime: Prime, year: number, input: FinancialSt
     local.set(source.id, line); return line;
   };
   data.lines.forEach(build);
+  const incentiveParts = ["expenses.incentives", "expenses.distribution"].map(id => local.get(id)!);
+  const incentiveValues = Object.fromEntries(report.periods.map(p => [p.key, p.state === "future" ? emptyMetric(true, "future_period")
+    : combine(incentiveParts.map(l => ({ id: l.id, sign: 1, cell: l.values[p.key] })), "provisional_expense_subtotal_from_disjoint_lines")]));
+  local.set(INCENTIVES, { id: INCENTIVES, label: "Incentives expense", aggregation: "subtotal",
+    components: incentiveParts.map(l => ({ id: l.id, sign: 1 as const })), values: incentiveValues, total: total(incentiveValues, report.periods) });
   const expenses = local.get("expenses.total")!;
   const revenue = report.lines.find(l => l.id === "statement.net_revenue");
   const netValues = Object.fromEntries(report.periods.map(p => {
@@ -207,17 +220,20 @@ export function withPrimeExpenses(prime: Prime, year: number, input: FinancialSt
   const expenseStart = originalRows.findIndex(r => r.id === "expenses");
   const layout = expenseStart >= 0 ? originalRows.slice(0, expenseStart) : originalRows.filter(r => r.id !== "net-income");
   layout.push({ id: "expenses", label: "Expenses", parent: null, depth: 0, kind: "section", metric_id: null });
-  function append(source: SourceLine, depth: number) {
-    const parent = source.parent;
-    const rowId = source.id === "expenses.operating" ? "operating" : source.id === "expenses.incentives" ? "incentives" : source.id === "expenses.other" ? "other-expenses" : source.id === "expenses.distribution" ? "distribution" : source.id;
-    const parentId = parent === "expenses.operating" ? "operating" : parent === "expenses.incentives" ? "incentives" : parent === "expenses.other" ? "other-expenses" : parent;
-    layout.push({ id: rowId, label: source.label, parent: parentId, depth, kind: null, metric_id: source.id });
+  const line = (id: string) => data.lines.find(l => l.id === id)!;
+  const rank = (id: string) => OTHER_ORDER.includes(id) ? OTHER_ORDER.indexOf(id) : OTHER_ORDER.length;
+  function append(source: SourceLine, depth: number, parentId: string | null) {
+    const rowId = ROW_IDS[source.id] ?? source.id;
+    layout.push({ id: rowId, label: source.label, parent: parentId, depth, kind: null, metric_id: source.id === "expenses.incentives" ? INCENTIVES : source.id });
     // Staff-function amounts still feed calculations but are not display rows.
-    if (!(prime === "spark" && depth >= 2))
-      data.lines.filter(l => l.parent === source.id).forEach(l => append(l, depth + 1));
+    if (prime === "spark" && depth >= 2) return;
+    const children = data.lines.filter(l => l.parent === source.id);
+    if (source.id === "expenses.other") children.sort((a, b) => rank(a.id) - rank(b.id));
+    if (source.id === "expenses.incentives") children.push(line("expenses.distribution"));
+    children.forEach(l => append(l, depth + 1, rowId));
   }
-  ROOTS.forEach(id => append(data.lines.find(l => l.id === id)!, 1));
-  layout.push({ id: "noninterest-expense", label: "Total noninterest expense", parent: null, depth: 0, kind: "subtotal", metric_id: "expenses.total" },
+  ["expenses.operating", "expenses.incentives", "expenses.other"].forEach(id => append(line(id), 1, null));
+  layout.push({ id: "noninterest-expense", label: "Total expenses", parent: null, depth: 0, kind: "subtotal", metric_id: "expenses.total" },
     { id: "net-income", label: "Net income", parent: null, depth: 0, kind: "total", metric_id: "dashboard.net_income" });
   report.statement_rows = layout;
   report.dashboard_composition = { policy_version: policy, expense_revision: revision,
