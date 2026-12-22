@@ -517,7 +517,8 @@ function validateOffchain(v: FinancialStatement, prime: Prime) {
 
 // Base rate components a Sheet decision sets by earning month: the decision and a policy hash are
 // their evidence, not a chain publication.
-const SPARK_FUNDING_POLICIES: Record<string, {basis: string; decision: string}> = {
+// Spark lines the Sheet's decisions set: each cell cites its decision and the policy hash, not a chain source.
+const SPARK_POLICY_LINES: Record<string, {basis: string; decision: string; recognition?: string}> = {
   "funding.sky.duplicate_settlement_charge": {
     basis: "approved_D258_duplicate_charge_by_earning_month",
     decision: "accounting-reference:D-258",
@@ -525,6 +526,23 @@ const SPARK_FUNDING_POLICIES: Record<string, {basis: string; decision: string}> 
   "funding.sky.rerun_after_settlement": {
     basis: "approved_D291_rerun_excluded_by_earning_month",
     decision: "accounting-reference:D-291",
+  },
+  "other_income.unidentified_receipts": {
+    basis: "approved_sheet_other_income_by_month",
+    decision: "accounting-reference:D-259",
+    recognition: "receipt",
+  },
+  "other_income.stablecoin_swaps": {
+    basis: "approved_sheet_other_income_by_month",
+    decision: "accounting-reference:D-284",
+  },
+  "other_income.other_interest": {
+    basis: "approved_sheet_other_income_by_month",
+    decision: "accounting-reference:D-028",
+  },
+  "revaluation.ops_reserves_interest": {
+    basis: "approved_sheet_other_income_by_month",
+    decision: "accounting-reference:D-308",
   },
 };
 
@@ -683,11 +701,11 @@ export function validateStatement(
       const cell = l.values[p.key];
       metric(cell);
       requireValue((cell.status === "future") === (p.state === "future"));
-      const policyLine = v.policy_version === sparkReviewPolicy ? SPARK_FUNDING_POLICIES[l.id] : undefined;
+      const policyLine = v.policy_version === sparkReviewPolicy ? SPARK_POLICY_LINES[l.id] : undefined;
       if (policyLine) {
         if (metricAmount(cell) !== null) {
           requireValue(
-            cell.recognition === "accrual" &&
+            cell.recognition === (policyLine.recognition ?? "accrual") &&
               cell.basis === policyLine.basis &&
               cell.source_paths.length === 2 &&
               cell.source_paths.includes(policyLine.decision) &&
