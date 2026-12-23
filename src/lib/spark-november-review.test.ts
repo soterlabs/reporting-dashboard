@@ -95,3 +95,13 @@ test("Spark's compensation splits into cash and SPK, and the Adjusted block leav
  // Every expense row is a Sheet row shown even when nil.
  assert.ok(rows.slice(rows.findIndex(row=>row.id==="expenses")+1).every(row=>row.kind==="section"||(row as {always?:boolean}).always===true));
 });
+
+test("an expense add-back alone cannot become adjusted net income", () => {
+ const doc = validateStatement(read("spark-november-review"), "spark", 2026);
+ const revenue = doc.lines.find(l => l.id === "statement.net_revenue")!;
+ revenue.values["2026-01"] = { ...revenue.values["2026-01"], status: "unavailable", value: null, known_value: null };
+ const report = withPrimeExpenses("spark", 2026, doc)!;
+ const amount = (id: string) => metricAmount(report.lines.find(l => l.id === id)!.values["2026-01"]);
+ assert.notEqual(amount("dashboard.adjusted.less"), null);
+ assert.equal(amount("dashboard.adjusted.net_income"), null);
+});

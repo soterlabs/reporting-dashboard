@@ -215,6 +215,7 @@ export function withPrimeExpenses(prime: Prime, year: number, input: FinancialSt
     const cell = (id: string, key: string) => (local.get(id) ?? report.lines.find(l => l.id === id))?.values[key];
     const derive = (id: string, label: string, components: { id: string; sign: 1 | -1 }[]) => {
       const values = Object.fromEntries(report.periods.map(p => [p.key, p.state === "future" ? emptyMetric(true, "future_period")
+        : id === "dashboard.adjusted.net_income" && metricAmount(netValues[p.key]) === null ? structuredClone(netValues[p.key])
         : combine(components.map(t => ({ ...t, cell: cell(t.id, p.key) })), "provisional_expense_subtotal_from_disjoint_lines")]));
       local.set(id, { id, label, aggregation: "subtotal", components, values, total: total(values, report.periods) });
     };
