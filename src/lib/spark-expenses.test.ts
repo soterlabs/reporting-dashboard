@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import Decimal from "decimal.js";
-import { expenseSnapshotRevision, validateExpenseSnapshot, withSparkExpenses } from "./spark-expenses.ts";
+import { expenseSnapshotRevision, validateExpenseSnapshot, pinnedExpenseExport, withSparkExpenses } from "./spark-expenses.ts";
 import { metricAmount, validateStatement, type FinancialStatement } from "./financial.ts";
 import { numberConfidence } from "./number-confidence.ts";
 import { statementLines, yearMonths } from "./prime-reports.ts";
@@ -254,4 +254,12 @@ test("Grove fallback and source-native layout keep provisional staff rows and ma
  assert.equal(statementLines("grove","individual",fallback).find(row=>row.id==="net-income"),undefined); // Entirely TBD without revenue.
  assert.ok(line(fallback,"dashboard.net_income"));
  assert.equal(line(fallback,"expenses.total").values["2026-10"].quality,"estimate");
+});
+
+test("pre-layout export pins reproduce the original composition and reject unknown hashes", () => {
+  const r = input();
+  const old = withSparkExpenses("spark", 2026, r, calendar, undefined, undefined, undefined, 1)!;
+  const restored = pinnedExpenseExport(old.dashboard_composition!.display_hash, "spark", 2026, r, calendar)!;
+  assert.deepEqual(restored, old);
+  assert.throws(() => pinnedExpenseExport("0".repeat(64), "spark", 2026, r, calendar), /composition changed/);
 });

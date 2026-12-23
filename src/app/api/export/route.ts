@@ -5,7 +5,7 @@ import {balanceSheetReport} from "@/lib/api";
 import { cashFlowApiCsv } from "@/lib/cash-flow-api";
 import { financialPortfolioRows } from "@/lib/financial";
 import { cashFlowCsvRows, cashFlowSnapshot, cashFlowCalendar } from "@/lib/cash-flow";
-import { withPrimeExpenses, expenseSnapshotRevision } from "@/lib/spark-expenses";
+import { pinnedExpenseExport, expenseSnapshotRevision } from "@/lib/spark-expenses";
 import { financialStatements, financialPortfolio, report, cashFlowReport } from "@/lib/api";
 import {
   FINANCIAL_EXPORT_HEADERS,
@@ -342,9 +342,7 @@ export async function GET(request: Request) {
       try {
         if (expenseAsOf && statement && expenseAsOf !== statement.as_of)
           throw new Error("Financial and expense cutoffs differ");
-        statement = withPrimeExpenses(prime, year, statement, months, expenseRevision || undefined, expenseAsOf || undefined, totalsThrough || undefined) || null;
-        if (displayHash && statement?.dashboard_composition?.display_hash !== displayHash)
-          throw new Error("Dashboard composition changed; refresh the dashboard before exporting");
+        statement = pinnedExpenseExport(displayHash, prime, year, statement, months, expenseRevision || undefined, expenseAsOf || undefined, totalsThrough || undefined) || null;
       } catch (error) {
         return Response.json({ error: error instanceof Error ? error.message : "Expense selection unavailable" }, { status: 409 });
       }
