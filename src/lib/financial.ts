@@ -521,6 +521,7 @@ function validateOffchain(v: FinancialStatement, prime: Prime) {
 const SPARK_POLICY_LINES: Record<string, {basis: string; decision: string; recognition?: string}> = {
   "revaluation.funded_wallets": {basis: "D007_controlled_wallet_prices_and_disposals", decision: "accounting-reference:D-007"},
   "rewards.base_morpho": {basis: "Base_ALM_claim_at_Binance_minute_close", decision: "accounting-reference:D-118", recognition: "receipt_in_kind"},
+  "investment.venue.pyusd_conversion": {basis: "D277_coin_value_less_cash", decision: "accounting-reference:D-277", recognition: "investment_return"},
   "funding.sky.duplicate_settlement_charge": {
     basis: "approved_D258_duplicate_charge_by_earning_month",
     decision: "accounting-reference:D-258",
