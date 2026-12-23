@@ -1,7 +1,7 @@
 import { Controls } from "@/app/controls";
 import type { AccessScope } from "@/lib/report-access";
 import { skyCoreReport } from "@/lib/api";
-import { skyCoreMonths, skyCoreReportHref, skyCoreStatementLines, skyCoreMemoRows, type SkyCoreView } from "@/lib/sky-core-reports";
+import { skyCoreKind, skyCoreMonths, skyCoreReportHref, skyCoreStatementLines, skyCoreMemoRows, type SkyCoreView } from "@/lib/sky-core-reports";
 import { yearMonths } from "@/lib/prime-reports";
 import { FinancialLegend } from "./financial-number";
 import { ReportingRefresh } from "./reporting-refresh";
@@ -23,15 +23,14 @@ export async function SkyCoreDashboard({ view, access }: {
   view: SkyCoreView;
   access: AccessScope | null;
 }) {
-  const kind = view === "balance-sheet" ? "balance" : "income";
-  const read = view === "cash-flow" ? null : await skyCoreReport(kind, YEAR);
+  const read = await skyCoreReport(skyCoreKind(view), YEAR);
   const report = read?.report ?? null;
   const months = skyCoreMonths(report, yearMonths(YEAR));
   const statementRows = report ? skyCoreStatementLines(report) : [];
   const memoRows = report ? skyCoreMemoRows(report) : [];
   return (
     <ReportingShell>
-      {view !== "cash-flow" && <ReportingRefresh prime="sky-core" view={view} revision={report?.selection} />}
+      <ReportingRefresh prime="sky-core" view={view} revision={report?.selection} />
       <ReportingSidebar access={access} view={view} active="sky-core" />
       <div className="workspace">
         <header className="topbar">
@@ -74,9 +73,9 @@ export async function SkyCoreDashboard({ view, access }: {
             </nav>
           </div>
           {read?.message && <p role="status">{read.message}</p>}
-          <FinancialLegend coverage={view === "income"} />
+          <FinancialLegend coverage={view !== "balance-sheet"} />
           {view === "cash-flow" ? (
-            <SkyCoreCashFlow />
+            <SkyCoreCashFlow key={`sky-core:cash-flow:${YEAR}`} report={report} rows={statementRows} months={months} retained={read?.retained} />
           ) : view === "balance-sheet" ? (
             <>
               <SkyCoreStatement key={`sky-core:balance:${YEAR}`} report={report} rows={statementRows} months={months} retained={read?.retained} />

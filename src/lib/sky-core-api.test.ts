@@ -88,13 +88,13 @@ function latestTotal(cells: Record<string, SkyCoreMetric>): SkyCoreMetric & { di
   return { display: "Latest", ...(latest ?? unpublished) };
 }
 
-function finish(kind: "income" | "balance", lines: SkyCoreLine[], memos?: SkyCoreLine[], controls?: SkyCoreReport["controls"]): SkyCoreReport {
+function finish(kind: SkyCoreReport["kind"], lines: SkyCoreLine[], memos?: SkyCoreLine[], controls?: SkyCoreReport["controls"]): SkyCoreReport {
   const doc: SkyCoreReport = {
     schema_version: "sky-core-report.v1",
     perimeter: "sky-core",
     basis: "operator_workbook",
     kind,
-    statement: kind === "income" ? "income-statement" : "balance-sheet",
+    statement: kind === "income" ? "income-statement" : kind === "balance" ? "balance-sheet" : "cash-flow",
     year: 2026,
     policy_version: "sky-core.statements.v1",
     as_of: AS_OF,
@@ -248,4 +248,44 @@ test("an unpublished closed month prevents a complete YTD", () => {
   total.reason = null;
   total.source_refs = ["sky-core:Income Statement - Sky Core:A1"];
   assert.throws(() => validateSkyCoreReport(rehash(doc), "income", 2026), /annual total/);
+});
+
+// Cash flow: flows with YTD totals, and Check 1 recomputed by the API as the
+// four balances' change (workbook control cells) less the net increase.
+function cashFlowFixture(): SkyCoreReport {
+  const net = line("cashflow.net_increase_decrease_in_capital_and_stablecoin_balances", "Net increase (decrease) in capital and stablecoin balances", "subtotal", null, 0, flowCells("40", false));
+  // November stays partial through one awaiting operating cell.
+  const operating = line("cashflow.net_cash_from_operating_activities", "Net cash from operating activities", "subtotal", null, 0, flowCells("40", true));
+  const check = line("cashflow.control.check_1_balances_not_part_of_the_cash_flow_statement", "Check 1: balances (not part of the cash flow statement)", "section", null, 0, sectionCells(), "control");
+  check.total = { display: "YTD", ...unpublished };
+  const controls = periods.map((p, i) => {
+    if (!p.revision) return { month: p.key, state: p.state };
+    const begin = 1000 + 40 * i;
+    return {
+      month: p.key, state: p.state, gap: "1", gap_pct: String(1 / (begin + 41)), status: "good" as const,
+      workbook: {
+        "cashflow.control.balances_beginning_of_period": String(begin),
+        "cashflow.control.balances_end_of_period": String(begin + 41),
+      },
+    };
+  });
+  return finish("cash_flow", [operating, net, check], undefined, controls);
+}
+
+test("Sky cash flow validates YTD flows and its recomputed Check 1", () => {
+  const cash = validateSkyCoreReport(cashFlowFixture(), "cash_flow", 2026);
+  assert.equal(cash.statement, "cash-flow");
+  assert.equal(cash.lines[1].total.display, "YTD");
+  assert.equal(cash.lines[1].total.value, "440");
+  assert.equal(cash.controls!.find((c) => c.month === "2026-11")!.status, "good");
+
+  const drift = cashFlowFixture();
+  drift.controls!.find((c) => c.month === "2026-11")!.gap = "7";
+  assert.throws(() => validateSkyCoreReport(rehash(drift), "cash_flow", 2026), /control gap/);
+
+  const latest = cashFlowFixture();
+  latest.lines[1].total.display = "Latest" as "YTD";
+  assert.throws(() => validateSkyCoreReport(rehash(latest), "cash_flow", 2026), /total display/);
+
+  assert.throws(() => validateSkyCoreReport(cashFlowFixture(), "income", 2026));
 });

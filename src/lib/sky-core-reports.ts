@@ -1,6 +1,7 @@
 // Presentation helpers for the Sky Core section. Client-safe: types only are
 // imported from the server validator so statement components can render the
 import type {
+  SkyCoreKind,
   SkyCoreMetric,
   SkyCoreReport,
 } from "./sky-core-api.ts";
@@ -16,6 +17,10 @@ export type SkyCoreView = "income" | "balance-sheet" | "cash-flow";
 // reconciliation, and no prime parameter anywhere in the section.
 export function skyCoreReportView(view: unknown): SkyCoreView {
   return view === "balance-sheet" || view === "cash-flow" ? view : "income";
+}
+
+export function skyCoreKind(view: SkyCoreView): SkyCoreKind {
+  return view === "balance-sheet" ? "balance" : view === "cash-flow" ? "cash_flow" : "income";
 }
 
 export function skyCoreReportHref(view?: unknown) {
@@ -110,15 +115,16 @@ export function skyCoreStatementLines(report: SkyCoreReport): StatementLine[] {
 const highlightedMemo: Record<string, true> = {
   "balance.memo.total": true,
   "balance.memo.difference_from_total_assets_less_total_liabilities": true,
-  "balance.memo.total_accrued_to_the_month_end": true,
+  "balance.memo.stablecoin_supply_on_chain": true,
   "balance.memo.stablecoin_supply_balance_sheet": true,
+  "balance.memo.total_at_those_prices": true,
 };
-const highlightedMemoPattern = /^balance\.memo\.lending_to_.+_balance_sheet$/;
-// Inside "Stablecoin supply: the measures compared" every measure stays
-// visible: the "less ..." components render as plain indented rows, never
-// as collapsed dropdown groups.
+const highlightedMemoPattern = /^balance\.memo\.(spark|grove)_balance_sheet$/;
+// Inside "Stablecoin supply: how it is built" every measure stays visible:
+// the "less ..." components render as plain indented rows, never as
+// collapsed dropdown groups.
 const measuresComparedSection =
-  "balance.memo.stablecoin_supply_the_measures_compared_not_part_of_the_balance_sheet";
+  "balance.memo.stablecoin_supply_how_it_is_built_not_part_of_the_balance_sheet";
 
 export function skyCoreMemoRows(report: SkyCoreReport): StatementLine[] {
   let compared = false;
@@ -181,7 +187,7 @@ export function skyCoreMetricDetail(
   if (cell.status === "not_applicable")
     return "Before the Sky Core workbook inception; not applicable";
   const estimate =
-    cell.quality === "estimate" ? "Estimate (workbook red font). " : "";
+    cell.quality === "estimate" ? "Estimate — operator workbook. " : "";
   if (cell.status === "partial")
     return `${estimate}Sum of available amounts; this is not a complete total.`;
   const reason =
