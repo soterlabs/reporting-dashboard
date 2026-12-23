@@ -187,7 +187,7 @@ export function skyCoreMetricDetail(
   if (cell.status === "not_applicable")
     return "Before the Sky Core workbook inception; not applicable";
   const estimate =
-    cell.quality === "estimate" ? "Estimate (workbook red font). " : "";
+    cell.quality === "estimate" ? "Estimate — operator workbook. " : "";
   if (cell.status === "partial")
     return `${estimate}Sum of available amounts; this is not a complete total.`;
   const reason =
