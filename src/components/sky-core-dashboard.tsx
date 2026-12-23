@@ -73,7 +73,7 @@ export async function SkyCoreDashboard({ view, access }: {
             </nav>
           </div>
           {read?.message && <p role="status">{read.message}</p>}
-          <FinancialLegend coverage={view !== "balance-sheet"} />
+          <FinancialLegend coverage />
           {view === "cash-flow" ? (
             <SkyCoreCashFlow key={`sky-core:cash-flow:${YEAR}`} report={report} rows={statementRows} months={months} retained={read?.retained} />
           ) : view === "balance-sheet" ? (

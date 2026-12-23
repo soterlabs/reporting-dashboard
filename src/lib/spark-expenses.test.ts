@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import Decimal from "decimal.js";
-import { expenseSnapshotRevision, validateExpenseSnapshot, withSparkExpenses } from "./spark-expenses.ts";
+import { expenseSnapshotRevision, validateExpenseSnapshot, pinnedExpenseExport, withSparkExpenses } from "./spark-expenses.ts";
 import { metricAmount, validateStatement, type FinancialStatement } from "./financial.ts";
 import { numberConfidence } from "./number-confidence.ts";
 import { statementLines, yearMonths } from "./prime-reports.ts";
@@ -38,6 +38,25 @@ test("only relevant Spark 2026 expense rows are included; controls reconcile wit
       const m=`2026-${String(i).padStart(2,"0")}`;
       assert.ok(new D(metricAmount(line(r,parent.id).values[m])!).minus(parent.values[m]!).abs().lte("0.01"));
     }
+});
+
+test("expenses follow the Sheet rows: DR paid to partners inside Incentives expense, Other expenses in Sheet order, Total expenses", () => {
+  const r = withSparkExpenses("spark", 2026, input(), calendar)!;
+  const rows = r.statement_rows!.slice(r.statement_rows!.findIndex(row => row.id === "expenses"));
+  const under = (parent: string) => rows.filter(row => row.parent === parent).map(row => row.metric_id);
+  assert.deepEqual(rows.filter(row => row.depth === 1).map(row => row.id), ["operating", "incentives", "other-expenses"]);
+  assert.equal(rows.find(row => row.id === "incentives")!.metric_id, "dashboard.incentives_expense");
+  assert.deepEqual(under("incentives"), ["expenses.prime_token", "expenses.stablecoin", "expenses.distribution"]);
+  assert.deepEqual(under("other-expenses"), ["expenses.liquidity", "expenses.custody", "expenses.licence"]);
+  assert.equal(rows.find(row => row.id === "distribution")!.label, "Distribution Rewards (DR) paid to partners");
+  assert.deepEqual(rows.slice(-2).map(row => [row.label, row.metric_id]), [["Total expenses", "expenses.total"], ["Net income", "dashboard.net_income"]]);
+  // A regrouping, not a new figure: the incentives subtotal is its two rows, and the total is unchanged.
+  for (let i = 1; i <= 10; i++) {
+    const m = `2026-${String(i).padStart(2, "0")}`;
+    const sum = new D(line(r, "expenses.incentives").values[m].value!).plus(line(r, "expenses.distribution").values[m].value!);
+    assert.equal(line(r, "dashboard.incentives_expense").values[m].value, sum.toString());
+  }
+  assert.equal(line(r, "expenses.total").values["2026-10"].value, "928282");
 });
 
 test("API revenue, funding, original expense placeholders, source manifest and hashes remain untouched", () => {
@@ -235,4 +254,12 @@ test("Grove fallback and source-native layout keep provisional staff rows and ma
  assert.equal(statementLines("grove","individual",fallback).find(row=>row.id==="net-income"),undefined); // Entirely TBD without revenue.
  assert.ok(line(fallback,"dashboard.net_income"));
  assert.equal(line(fallback,"expenses.total").values["2026-10"].quality,"estimate");
+});
+
+test("pre-layout export pins reproduce the original composition and reject unknown hashes", () => {
+  const r = input();
+  const old = withSparkExpenses("spark", 2026, r, calendar, undefined, undefined, undefined, 1)!;
+  const restored = pinnedExpenseExport(old.dashboard_composition!.display_hash, "spark", 2026, r, calendar)!;
+  assert.deepEqual(restored, old);
+  assert.throws(() => pinnedExpenseExport("0".repeat(64), "spark", 2026, r, calendar), /composition changed/);
 });

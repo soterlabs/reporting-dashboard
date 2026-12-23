@@ -1309,6 +1309,11 @@ footer {
   vertical-align: super;
   cursor: pointer;
 }
+/* In a statement cell the marker must not widen the number past its column. */
+.financial-table .number-coverage-marker {
+  margin-inline-start: 0;
+  padding: 0 1px;
+}
 .number-coverage-marker:focus-visible {
   outline: 1px solid currentColor;
   outline-offset: 1px;
@@ -1366,7 +1371,7 @@ footer {
   .app-shell .financial-table th:first-child { width: 245px; }
   .app-shell .financial-table th, .app-shell .financial-table td { padding: 11px 4px; font-size: 10px; }
   .app-shell .financial-table tbody th { padding-inline-start: calc(8px + var(--statement-depth, 0) * 14px); font-size: 11px; }
-  .app-shell .financial-table .year-total { width: 94px; }
+  .app-shell .financial-table .year-total { width: 104px; }
 }
 .sidebar-toggle { border: 1px solid var(--border); border-radius: 6px; background: var(--card); color: var(--fg); padding: 7px; display: grid; place-items: center; }
 @media (max-width: 800px) {

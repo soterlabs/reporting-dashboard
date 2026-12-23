@@ -1,5 +1,4 @@
 "use client";
-import { statementDisplayLabel } from "@/lib/statement-labels";
 import { useState, type CSSProperties } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { cashFlowStatementRows } from "@/lib/cash-flow-rows";
@@ -17,7 +16,7 @@ import { cashReconciliationRows, cashReconciliationStatus, cashReconciliationPer
 export function CashFlowStatement({ prime, year, months, report, retained = false, message, reconciliationOnly = false }: {
   prime: Prime; year: number; months: Month[]; report?: CashFlowReport | null; retained?: boolean; message?: string | null; reconciliationOnly?: boolean;
 }) {
-  const rows: StatementLine[] = report ? cashFlowStatementRows(report) : cashFlowLayout().map(row=>({...row,label:statementDisplayLabel(row.id,row.label)}));
+  const rows: StatementLine[] = report ? cashFlowStatementRows(report) : cashFlowLayout();
   const groups=collapsedStatementGroups(rows);
   const [expanded,setExpanded]=useState<Set<string>>(()=>new Set());
   const title=name(prime);
@@ -38,7 +37,7 @@ export function CashFlowStatement({ prime, year, months, report, retained = fals
       }
       const line=report?.lines.find(r=>r.id===id),cell=month ? line?.values[month] : line?.total;
       const p=report?.periods.find(p=>p.key===month),future=month ? calendar.find(m=>m.key===month)?.state==="future" : false;
-      return <FinancialNumber value={metricAmount(cell)} evidence={cell} future={future} detail={[cell?.reason,...(cell?.source_paths || [])].filter(Boolean).join(" · ")} uncertainReason={retained ? "Refresh failed; retained cash-flow publication" : p?.stale ? "Delayed cash-flow publication" : undefined} />;
+      return <FinancialNumber value={metricAmount(cell)} evidence={cell} future={future} detail={[cell?.reason,...(cell?.source_paths || [])].filter(Boolean).join(" · ")} uncertainReason={retained ? "Refresh failed; retained cash-flow publication" : p?.stale ? "Delayed cash-flow publication" : undefined} coverageLabel={`${visible.find(r=>r.id===id)?.label} · ${month ? calendar.find(m=>m.key===month)?.label : calendar.every(m=>m.state==="complete") ? "FY" : "YTD"}`} />;
     }
     return <div className="table-wrap financial-wrap" tabIndex={0} role="region" aria-label={checks ? "Cash flow reconciliation" : `${title} annual cash flow statement; scroll horizontally for all months`}>
       <table className={`financial-table${mode === "reconciliation" ? " cash-reconciliation-table" : ""}`}><StatementTableHeader months={calendar} label={checks ? "Cash reconciliation categories and items" : "Cash flow statement categories and items"} totalLabel={calendar.every(m=>m.state==="complete") ? "FY" : "YTD"} />

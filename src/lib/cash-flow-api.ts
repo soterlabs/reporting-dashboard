@@ -1,5 +1,4 @@
 import {validateEntityReport,entityPrime,type EntityPolicy} from "./entity-report.ts";
-import { statementDisplayLabel } from "./statement-labels.ts";
 import {cashFlowStatementRows} from "./cash-flow-rows.ts";
 // Server-side validation of the stored cash-flow API contract. Workbook values
 // are not substituted when the API is absent; legacy exports remain separate.
@@ -56,7 +55,7 @@ export function validateCashSubtotal(cell: Metric, cells: Metric[], policy: Cash
   requireValue(cell.status===expected.status && (actual===null ? expected.amount===null : expected.amount!==null && new D(actual).equals(expected.amount)),"subtotal or coverage");
 }
 const children: Record<string,string[]> = {
-  "non-cash":["issuer-rewards-noncash","token-incentives","contributor-spk","non-stable-gains","non-stable-transfers","other-non-cash","allocation-yield-kept"], receivables:["earned-not-received","sky-allocation-receipts","sky-demand-receipts","external-receipts"], payables:["expenses-booked","expenses-paid","savings-interest-paid","sky-settlement-noncash"],
+  "non-cash":["issuer-rewards-noncash","token-incentives","contributor-spk","non-stable-gains","non-stable-transfers","other-non-cash","allocation-yield-kept"], receivables:["earned-not-received","sky-allocation-receipts","sky-demand-receipts","external-receipts"], payables:["expenses-booked","expenses-paid","interest-owed-to-users","savings-interest-paid","sky-settlement-noncash"],
   "net-operating":["net-income","non-cash","receivables","payables"],"net-investing":["allocation-changes","investments","sky-direct-deployments","treasury-disposals"],"net-financing":["usds-drawn","deposits","sky-contributions","funds-from-offchain","buybacks"],"net-cash-change":["net-operating","net-investing","net-financing"],
 };
 // Positive approved MSC earnings; separate treasury income is never owed by Sky.
@@ -89,7 +88,7 @@ export function validateCashFlow(value: unknown, prime: Prime, year: number, rev
   requireValue(doc.methodology?.opening_msc_receivable==="7071339","opening MSC receivable");
   requireValue(Array.isArray(doc.periods) && doc.periods.length===12 && Array.isArray(doc.lines) && doc.source_manifest && doc.monthly_coverage,"structure");
   const byId=new Map(doc.lines.map(r=>[r.id,r]));
-  requireValue(byId.size===doc.lines.length && Object.entries(children).every(([p,cs])=>byId.has(p) && cs.every(id=>byId.has(id) || ["issuer-rewards-noncash","contributor-spk","savings-interest-paid","sky-direct-deployments","treasury-disposals","allocation-yield-kept","sky-settlement-noncash","funds-from-offchain"].includes(id))),"line identities");
+  requireValue(byId.size===doc.lines.length && Object.entries(children).every(([p,cs])=>byId.has(p) && cs.every(id=>byId.has(id) || ["issuer-rewards-noncash","contributor-spk","interest-owed-to-users","savings-interest-paid","sky-direct-deployments","treasury-disposals","allocation-yield-kept","sky-settlement-noncash","funds-from-offchain"].includes(id))),"line identities");
   doc.periods.forEach((p,i)=>{
     requireValue(p.key===`${year}-${String(i+1).padStart(2,"0")}` && p.revision===selected.revisions[i] && ["complete","partial","future"].includes(p.state),"period identity");
     const first=p.key+"-01",last=new Date(Date.UTC(year,i+1,0)).toISOString().slice(0,10);
@@ -143,5 +142,5 @@ export function validateCashFlow(value: unknown, prime: Prime, year: number, rev
 export function cashFlowApiCsv(doc: CashFlowReport): unknown[][] {
   const visible=new Set(cashFlowStatementRows(doc,true).map(row=>row.id));
   return [["Line item",...doc.periods.map(p=>p.key),"YTD","Row ID","Parent row ID","Depth","Section","Report hash","Selection","Monthly coverage","Sources","Monthly quality","Monthly source references"],
-    ...doc.lines.filter(row=>visible.has(row.id)).map(row=>[statementDisplayLabel(row.id,row.label),...doc.periods.map(p=>row.kind==="section" ? "" : p.state==="future" ? "—" : metricExportValue(row.values[p.key])),row.kind==="section" ? "" : metricExportValue(row.total),row.id,row.parent || "",row.depth,row.check ? "Reconciliation" : "Statement",doc.report_hash,doc.selection,JSON.stringify(Object.fromEntries(doc.periods.map(p=>[p.key,row.values[p.key].status]))),JSON.stringify(doc.source_manifest),JSON.stringify(Object.fromEntries(doc.periods.map(p=>[p.key,row.values[p.key].quality]))),JSON.stringify(Object.fromEntries(doc.periods.map(p=>[p.key,row.values[p.key].source_ref || null])))])];
+    ...doc.lines.filter(row=>visible.has(row.id)).map(row=>[row.label,...doc.periods.map(p=>row.kind==="section" ? "" : p.state==="future" ? "—" : metricExportValue(row.values[p.key])),row.kind==="section" ? "" : metricExportValue(row.total),row.id,row.parent || "",row.depth,row.check ? "Reconciliation" : "Statement",doc.report_hash,doc.selection,JSON.stringify(Object.fromEntries(doc.periods.map(p=>[p.key,row.values[p.key].status]))),JSON.stringify(doc.source_manifest),JSON.stringify(Object.fromEntries(doc.periods.map(p=>[p.key,row.values[p.key].quality]))),JSON.stringify(Object.fromEntries(doc.periods.map(p=>[p.key,row.values[p.key].source_ref || null])))])];
 }

@@ -23,7 +23,7 @@ export function BalanceSheetStatement({report,months,retained=false,message}:{re
  function number(id:string,month?:string){
   const line=doc?.lines.find(l=>l.id===id),c=month?line?.values[month]:line?.total;
   const p=month?doc?.periods.find(p=>p.key===month):doc?.periods.filter(p=>p.state!=="future").at(-1);
-  return <FinancialNumber value={metricAmount(c)} evidence={c} future={p?.state==="future"} uncertainReason={retained?"Retained balance sheet publication":p?.stale?"Delayed closing balance":undefined} detail={[c?.reason,p?.actual_cutoff?`As of ${p.actual_cutoff}`:null].filter(Boolean).join(" · ")}/>;
+  return <FinancialNumber value={metricAmount(c)} evidence={c} future={p?.state==="future"} uncertainReason={retained?"Retained balance sheet publication":p?.stale?"Delayed closing balance":undefined} detail={[c?.reason,p?.actual_cutoff?`As of ${p.actual_cutoff}`:null].filter(Boolean).join(" · ")} coverageLabel={`${rows.find(r=>r.id===id)?.label} · ${month?calendar.find(m=>m.key===month)?.label:"Latest"}`}/>;
  }
  return <section className="panel statement-panel"><div className="panel-heading"><div><h2 className="statement-title">{report ? name(report.prime) : "Prime"} balance sheet statement</h2></div>{report&&<button className="button" onClick={()=>setExpanded(collapsed.size?new Set(groups):new Set())}>{collapsed.size?"Expand all":"Collapse all"}</button>}</div>
  {report?<div className="table-wrap financial-wrap" tabIndex={0} role="region" aria-label={`${report ? name(report.prime) : "Prime"} annual balance sheet statement; scroll horizontally for all months`}><table className="financial-table"><StatementTableHeader months={calendar} label="Balance sheet categories and items" totalLabel="Latest"/><tbody>
