@@ -18,21 +18,15 @@ function residual(
  };
 }
 
-// Presentation-only comparability between the two producer contracts. The
-// Spark-only Sky-debt memo just clarifies the "Debt to Sky" row and no other
-// prime publishes one, so it is dropped; a report missing the entity primes'
-// residual row gets it derived from its own published totals (assets less
-// liabilities and equity, same label, position and check flag as the entity
-// publications). Published values, hashes and the source document are never
-// modified, and a report that already carries the row is passed through.
+// Presentation-only comparability between the two producer contracts. A report
+// missing the entity primes' residual row gets it derived from its own published
+// totals (assets less liabilities and equity, same label, position and check flag
+// as the entity publications). Spark's Sky direct exposure memo, outside the
+// balance sheet as on the Sheet, stays below it. Published values, hashes and the
+// source document are never modified, and a report that already carries the row
+// is passed through.
 export function comparableBalanceSheet(report:BalanceSheetReport):BalanceSheetReport{
- const memo=new Set<string>([MEMO]);
- // Contract rows list parents before children, so one pass removes the subtree.
- const lines=report.lines.filter(line=>{
-  if(memo.has(line.id))return false;
-  if(line.parent&&memo.has(line.parent)){memo.add(line.id);return false;}
-  return true;
- });
+ const lines=[...report.lines];
  if(lines.some(line=>line.id===GAP))return{...report,lines};
  const assets=lines.find(line=>line.id==="total_assets"||line.id==="assets.total"),liabilitiesEquity=lines.find(line=>line.id==="liabilities_equity"||line.id==="liabilities_equity.total");
  if(!assets||!liabilitiesEquity)return{...report,lines};
@@ -51,11 +45,12 @@ export function comparableBalanceSheet(report:BalanceSheetReport):BalanceSheetRe
  }
  const latest=report.periods.filter(p=>p.state!=="future").at(-1);
  const gap:Line={id:GAP,label:"Total assets less total liabilities and equity",parent:null,depth:0,kind:null,aggregation:"last",components:[],values,total:{...(latest?values[latest.key]:residual("unavailable"))},check:true};
- return{...report,lines:[...lines,gap]};
+ const memo=lines.findIndex(line=>line.id===MEMO);
+ return{...report,lines:memo<0?[...lines,gap]:[...lines.slice(0,memo),gap,...lines.slice(memo)]};
 }
 export function balanceSheetRows(report:BalanceSheetReport):StatementLine[]{
  const doc=comparableBalanceSheet(report);
- const rows=doc.lines.map(r=>({id:r.id,label:r.label,parent:doc.lines.find(parent=>parent.id===r.parent)?.kind==="section"?undefined:r.parent||undefined,level:r.depth,kind:r.kind||undefined}));
+ const rows=doc.lines.map(r=>({id:r.id,label:r.label,parent:doc.lines.find(parent=>parent.id===r.parent)?.kind==="section"?undefined:r.parent||undefined,level:r.depth,kind:r.kind||undefined,...(r.always===true?{always:true}:{})}));
  const checks=new Set(doc.lines.filter(r=>(r as typeof r & {check?:boolean}).check===true).map(r=>r.id));
  return nonemptyStatementRows(rows,doc.periods,row=>doc.lines.find(line=>line.id===row.id),checks);
 }

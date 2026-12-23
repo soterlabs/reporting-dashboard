@@ -20,7 +20,7 @@ export function nonemptyStatementRows(
       const value=metricAmount(cell);
       return value!==null&&!new Decimal(value).isZero();
     });
-    if(row.kind==="section"||row.structural||keep.has(row.id)||hasAmount||rows.some(child=>child.parent===row.id&&visible.has(child.id)))visible.add(row.id);
+    if(row.kind==="section"||row.structural||row.always||keep.has(row.id)||hasAmount||rows.some(child=>child.parent===row.id&&visible.has(child.id)))visible.add(row.id);
   }
   return rows.filter(row=>visible.has(row.id));
 }

@@ -17,6 +17,7 @@ const ROOTS = ["expenses.operating", "expenses.incentives", "expenses.distributi
 // Distribution Rewards (DR) paid to partners (L14), and Other expenses (L15) lists token liquidity
 // (L15c, with Spark's launch liquidity), custody (L15b), then the protocol licence (L15a).
 const INCENTIVES = "dashboard.incentives_expense";
+const CASH_COMPENSATION = "dashboard.compensation_cash";
 const OTHER_ORDER = ["expenses.liquidity", "expenses.launch_liquidity", "expenses.custody", "expenses.licence"];
 const LABELS: Record<string, string> = { "expenses.distribution": "Distribution Rewards (DR) paid to partners", "expenses.total": "Total expenses" };
 const ROW_IDS: Record<string, string> = { "expenses.operating": "operating", "expenses.incentives": "incentives", "expenses.other": "other-expenses", "expenses.distribution": "distribution" };
@@ -106,7 +107,7 @@ function fallback(year: number, calendar: Month[], asOf?: string,prime:Prime="sp
 }
 
 export function withPrimeExpenses(prime: Prime, year: number, input: FinancialStatement | null | undefined,
-  calendar: Month[] = yearMonths(year), revision?:string, asOf?: string, totalsThrough?: string, version: 1 | 2 = 2): FinancialStatement | null | undefined {
+  calendar: Month[] = yearMonths(year), revision?:string, asOf?: string, totalsThrough?: string, version: 1 | 2 | 3 = 3): FinancialStatement | null | undefined {
   if (input?.entity_reporting) return input;
   if (!["spark","grove"].includes(prime) || year !== 2026) {
     if (revision !== undefined) throw new Error("Expense snapshot is unavailable for this prime/year");
@@ -118,7 +119,7 @@ export function withPrimeExpenses(prime: Prime, year: number, input: FinancialSt
   revision=revision ?? input?.shared_expense_input?.revision_id ?? expenseRevisionFor(prime);
   if(!revision) throw new Error("Expense snapshot selection is unavailable");
   const policy = version === 1 ? `dashboard.${prime}-expenses.v1`
-    : prime === "spark" ? POLICY : "dashboard.grove-expenses.v2";
+    : prime === "spark" ? (version >= 3 ? "dashboard.spark-expenses.v3" : POLICY) : "dashboard.grove-expenses.v2";
   const selectedData = input?.shared_expense_input?.revision_id === revision ? validateExpenseSnapshot(input.shared_expense_input.snapshot) : snapshots.get(revision);
   if (!selectedData) throw new Error("Expense snapshot is unavailable; refresh the dashboard");
   const data: ExpenseSnapshot = structuredClone(selectedData);
@@ -205,6 +206,28 @@ export function withPrimeExpenses(prime: Prime, year: number, input: FinancialSt
   }));
   local.set("dashboard.net_income", { id: "dashboard.net_income", label: "Net income", aggregation: "subtotal",
     components: [{ id: "statement.net_revenue", sign: 1 }, { id: "expenses.total", sign: -1 }], values: netValues, total: total(netValues, report.periods) });
+  // The Sheet's own-token expense rows (accounting-reference is_layout.py, D-281): compensation paid in
+  // cash and in SPK (the contributor line), and the Adjusted block that leaves own-token expenses out.
+  // Adjusted net income is Net income less the (negative) own-token adjustment, so it keeps Net income's
+  // matching-cutoff rule.
+  const adjusted = version >= 3 && prime === "spark" && !!contributor && local.has(contributor.id);
+  if (adjusted) {
+    const cell = (id: string, key: string) => (local.get(id) ?? report.lines.find(l => l.id === id))?.values[key];
+    const derive = (id: string, label: string, components: { id: string; sign: 1 | -1 }[]) => {
+      const values = Object.fromEntries(report.periods.map(p => [p.key, p.state === "future" ? emptyMetric(true, "future_period")
+        : id === "dashboard.adjusted.net_income" && metricAmount(netValues[p.key]) === null ? structuredClone(netValues[p.key])
+        : combine(components.map(t => ({ ...t, cell: cell(t.id, p.key) })), "provisional_expense_subtotal_from_disjoint_lines")]));
+      local.set(id, { id, label, aggregation: "subtotal", components, values, total: total(values, report.periods) });
+    };
+    derive(CASH_COMPENSATION, "Cash", [{ id: "expenses.compensation", sign: 1 }, { id: contributor!.id, sign: -1 }]);
+    derive("dashboard.adjusted.compensation", "Compensation and benefits", [{ id: contributor!.id, sign: -1 }]);
+    derive("dashboard.adjusted.incentives", "Prime token incentives", [{ id: "expenses.prime_token", sign: -1 }]);
+    derive("dashboard.adjusted.liquidity", "Token liquidity and listing costs", [{ id: "expenses.liquidity", sign: -1 }]);
+    derive("dashboard.adjusted.less", "Less: Prime token expenses",
+      ["compensation", "incentives", "liquidity"].map(k => ({ id: `dashboard.adjusted.${k}`, sign: 1 as const })));
+    derive("dashboard.adjusted.expenses", "Adjusted expenses", [{ id: "expenses.total", sign: 1 }, { id: "dashboard.adjusted.less", sign: 1 }]);
+    derive("dashboard.adjusted.net_income", "Adjusted net income", [{ id: "dashboard.net_income", sign: 1 }, { id: "dashboard.adjusted.less", sign: -1 }]);
+  }
   report.lines = report.lines.filter(l=>!local.has(l.id));
   report.lines.push(...local.values());
   if (totalsThrough) {
@@ -229,6 +252,9 @@ export function withPrimeExpenses(prime: Prime, year: number, input: FinancialSt
     function append(source: SourceLine, depth: number, parentId: string | null) {
       const rowId = ROW_IDS[source.id] ?? source.id;
       layout.push({ id: rowId, label: source.label, parent: parentId, depth, kind: null, metric_id: source.id === "expenses.incentives" ? INCENTIVES : source.id });
+    if (adjusted && source.id === "expenses.compensation")
+      layout.push({ id: "compensation.cash", label: "Cash", parent: rowId, depth: depth + 1, kind: null, metric_id: CASH_COMPENSATION },
+        { id: "compensation.prime-tokens", label: "Prime tokens", parent: rowId, depth: depth + 1, kind: null, metric_id: contributor!.id });
       // Staff-function amounts still feed calculations but are not display rows.
       if (prime === "spark" && depth >= 2) return;
       const children = data.lines.filter(l => l.parent === source.id);
@@ -254,6 +280,16 @@ export function withPrimeExpenses(prime: Prime, year: number, input: FinancialSt
     layout.push({ id: "noninterest-expense", label: "Total noninterest expense", parent: null, depth: 0, kind: "subtotal", metric_id: "expenses.total" },
       { id: "net-income", label: "Net income", parent: null, depth: 0, kind: "total", metric_id: "dashboard.net_income" });
   }
+  if (adjusted) layout.push(
+    { id: "adjusted", label: "Adjusted: excludes Prime token expenses", parent: null, depth: 0, kind: "section", metric_id: null },
+    { id: "adjusted.total-expenses", label: "Total expenses", parent: null, depth: 1, kind: null, metric_id: "expenses.total" },
+    { id: "adjusted.less", label: "Less: Prime token expenses", parent: null, depth: 1, kind: null, metric_id: "dashboard.adjusted.less" },
+    ...["compensation", "incentives", "liquidity"].map(k => ({ id: `adjusted.less.${k}`, label: local.get(`dashboard.adjusted.${k}`)!.label,
+      parent: "adjusted.less", depth: 2, kind: null, metric_id: `dashboard.adjusted.${k}` })),
+    { id: "adjusted.expenses", label: "Adjusted expenses", parent: null, depth: 0, kind: "subtotal", metric_id: "dashboard.adjusted.expenses" },
+    { id: "adjusted.net-income", label: "Adjusted net income", parent: null, depth: 0, kind: "subtotal", metric_id: "dashboard.adjusted.net_income" });
+  // Spark's expense rows are the Sheet's shared rows: shown even when nil (is_layout.py).
+  if (version >= 3 && prime === "spark") for (const row of layout.slice(layout.findIndex(r => r.id === "expenses"))) if (row.kind !== "section") (row as { always?: boolean }).always = true;
   report.statement_rows = layout;
   report.dashboard_composition = { policy_version: policy, expense_revision: revision,
     expense_source: { ...data.source, data_file: `src/lib/data/${data.id}.json` },
@@ -281,7 +317,9 @@ export function expenseReportingCutoff(prime: Prime, input?: FinancialStatement 
 export function pinnedExpenseExport(expected: string | null, ...args: Parameters<typeof withPrimeExpenses>) {
   const report = withPrimeExpenses(...args);
   if (!expected || report?.dashboard_composition?.display_hash === expected) return report;
-  const legacy = withPrimeExpenses(args[0], args[1], args[2], args[3], args[4], args[5], args[6], 1);
-  if (legacy?.dashboard_composition?.display_hash === expected) return legacy;
+  for (const version of [2, 1] as const) {
+    const legacy = withPrimeExpenses(args[0], args[1], args[2], args[3], args[4], args[5], args[6], version);
+    if (legacy?.dashboard_composition?.display_hash === expected) return legacy;
+  }
   throw new Error("Dashboard composition changed; refresh the dashboard before exporting");
 }

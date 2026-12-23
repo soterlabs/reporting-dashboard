@@ -99,13 +99,16 @@ test("chain-stock v2 publications fill missing venues, debt, and cross-chain sav
  assert.equal(csv.find(row=>row[14]==='position.S72')![10],cell('position.S72').value);
  assert.equal(validateBalanceSheet(fixture(),'spark',2026).policy_version,'spark-balance-sheet.closing-stocks.v1');
 });
-test("the Spark-only Sky-debt memo is dropped and a missing residual row is derived from published totals",()=>{
+test("Spark's Sky direct exposure memo stays below the balance sheet and a missing residual row is derived from published totals",()=>{
  const raw=memoFixture(),before=JSON.stringify(raw),d=validateBalanceSheet(raw,"spark",2026);
  const rows=balanceSheetRows(d),csv=balanceSheetCsv(d);
  for(const id of ["sky_debt_memo","sky_debt_gross","sky_debt_sde"]){
-  assert.ok(!rows.some(r=>r.id===id),`${id} must not render`);
-  assert.ok(!csv.some(r=>r[14]===id),`${id} must not export`);
+  assert.ok(rows.some(r=>r.id===id),`${id} renders`);
+  assert.ok(csv.some(r=>r[14]===id),`${id} exports`);
  }
+ // The memo is outside every total, after the balance check row (the Sheet's order).
+ const order=comparableBalanceSheet(d).lines.map(l=>l.id);
+ assert.deepEqual(order.slice(order.indexOf("liabilities_equity")),["liabilities_equity","balance-gap","sky_debt_memo","sky_debt_gross","sky_debt_sde"]);
  assert.ok(rows.some(r=>r.id==="sky_debt")); // The "Debt to Sky" liability itself stays.
  const gap=comparableBalanceSheet(d).lines.find(l=>l.id==="balance-gap")!;
  assert.equal(gap.label,"Total assets less total liabilities and equity");
@@ -149,4 +152,13 @@ test("the derived residual and its CSV retain estimate quality and both totals' 
  const csvGap=rows.find(row=>row[header.indexOf("Row ID")]==="balance-gap")!;
  assert.equal(JSON.parse(String(csvGap[header.indexOf("Monthly quality")]))[month],"estimate");
  assert.deepEqual(JSON.parse(String(csvGap[header.indexOf("Monthly metric source references")]))[month],refs);
+});
+
+test("a line the Sheet shows on every prime stays visible when nil; other nil lines stay hidden",()=>{
+ const d=validateBalanceSheet(fixture(),"spark",2026);
+ const nil=d.lines.find(l=>l.id==="savings.eliminations")!;
+ assert.ok(Object.values(nil.values).every(c=>metricAmount(c)===null||new Decimal(metricAmount(c)!).isZero()));
+ assert.ok(!balanceSheetRows(d).some(r=>r.id===nil.id));
+ nil.always=true;
+ assert.ok(balanceSheetRows(d).some(r=>r.id===nil.id));
 });

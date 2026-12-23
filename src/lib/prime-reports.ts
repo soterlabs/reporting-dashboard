@@ -118,6 +118,8 @@ export interface StatementLine {
   kind?: "section" | "subtotal" | "total";
   parent?: string;
   structural?: boolean;
+  // A Sheet row shown on every prime even when nil (accounting-reference is_layout.py).
+  always?: boolean;
   sources?: string[];
   metricId?: string;
 }
@@ -142,6 +144,7 @@ export function statementLines(
         level: r.depth,
         kind: r.kind || undefined,
         metricId: r.metric_id || undefined,
+        ...((r as { always?: boolean }).always === true ? { always: true } : {}),
       }))
     : sheetStatementLines(prime, scope, financial);
   if (!apiLayout && financial?.entity_reporting && financial.business_model === "demand_only") {

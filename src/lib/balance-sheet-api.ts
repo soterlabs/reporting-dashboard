@@ -8,7 +8,7 @@ const D=Decimal.clone({precision:100,rounding:Decimal.ROUND_HALF_EVEN});
 export interface BalanceSheetReport {
  schema_version:"balance-sheet.v1";policy_version:"spark-balance-sheet.closing-stocks.v1"|"spark-balance-sheet.closing-stocks.v2"|EntityPolicy;prime:Prime;year:number;as_of:string;
  periods:{key:string;state:"complete"|"partial"|"future";expected_cutoff:string|null;actual_cutoff:string|null;stale:boolean;sources:Record<string,string>}[];
- lines:{id:string;label:string;parent:string|null;depth:number;kind:NonNullable<StatementLine["kind"]>|null;aggregation:"last";components:{id:string;sign:number}[];values:Record<string,Metric>;total:Metric}[];
+ lines:{id:string;label:string;parent:string|null;depth:number;kind:NonNullable<StatementLine["kind"]>|null;aggregation:"last";components:{id:string;sign:number}[];values:Record<string,Metric>;total:Metric;always?:boolean}[];
  source_manifest:Record<string,{kind:string;revision:string;cutoff:string;source_hash:string}>;
  selection:string;report_hash:string;total_label:"Latest";methodology:Record<string,string>;
 }
@@ -70,7 +70,8 @@ export function validateBalanceSheet(value:unknown,prime:Prime,year:number,revis
    for(const ref of cell.source_refs!) {
     const source=doc.source_manifest[ref];
     if(source.cutoff!==p.actual_cutoff)requireValue(
-      ["current_earnings","token_awards","buybacks_equity","total_equity","liabilities_equity"].includes(row.id)&&source.kind==="cash"&&p.actual_cutoff!==null&&source.cutoff<=p.actual_cutoff,
+      // Equity read from the cash-flow income (Retained earnings holds this year's net income).
+      ["current_earnings","retained_earnings","token_awards","buybacks_equity","total_equity","liabilities_equity"].includes(row.id)&&source.kind==="cash"&&p.actual_cutoff!==null&&source.cutoff<=p.actual_cutoff,
       "mixed closing cutoffs");
    }
    if(row.kind==="section")requireValue(metricAmount(cell)===null&&row.components.length===0,"section amounts");
