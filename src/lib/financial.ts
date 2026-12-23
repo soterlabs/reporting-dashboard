@@ -520,6 +520,7 @@ function validateOffchain(v: FinancialStatement, prime: Prime) {
 // Spark lines the Sheet's decisions set: each cell cites its decision and the policy hash, not a chain source.
 const SPARK_POLICY_LINES: Record<string, {basis: string; decision: string; recognition?: string}> = {
   "revaluation.funded_wallets": {basis: "D007_controlled_wallet_prices_and_disposals", decision: "accounting-reference:D-007"},
+  "rewards.base_morpho": {basis: "Base_ALM_claim_at_Binance_minute_close", decision: "accounting-reference:D-118", recognition: "receipt_in_kind"},
   "funding.sky.duplicate_settlement_charge": {
     basis: "approved_D258_duplicate_charge_by_earning_month",
     decision: "accounting-reference:D-258",
