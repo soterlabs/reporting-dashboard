@@ -41,8 +41,9 @@ export function validateExpenseSnapshot(input: unknown): ExpenseSnapshot {
   check(typeof s.id === "string" && new RegExp(`^${s.prime}-expenses-2026\\.v\\d+$`).test(s.id), "invalid snapshot version");
   check(s.operating_basis && Object.keys(s.operating_basis).length === 12 && months.every(m => m in s.operating_basis), "missing operating basis");
   check(s.source?.sheet === (s.prime==="spark" ? "Spark" : "Grove") && /^[a-f0-9]{64}$/.test(s.source.sha256), "missing workbook provenance");
-  check(Array.isArray(s.lines) && s.lines.length === 22 && new Set(s.lines.map(l => l.id)).size === s.lines.length, "invalid line identities");
+  check(Array.isArray(s.lines) && s.lines.length === (s.id === "spark-expenses-2026.v5" ? 23 : 22) && new Set(s.lines.map(l => l.id)).size === s.lines.length, "invalid line identities");
   const byId = new Map(s.lines.map(l => [l.id, l]));
+  if (s.id === "spark-expenses-2026.v5") check(byId.get("expenses.compensation.in_kind")?.parent === "expenses.compensation", "missing in-kind compensation");
   check([...ROOTS, "expenses.total", "expenses.compensation", "expenses.external_services"].every(id => byId.has(id)), "missing expense categories");
   for (const l of s.lines) {
     check(l.id.startsWith("expenses.") && typeof l.label === "string" && l.label.length > 0 && Number.isInteger(l.source_row) && l.source_row >= 6 && l.source_row <= 27, "invalid row");
@@ -219,7 +220,9 @@ export function withPrimeExpenses(prime: Prime, year: number, input: FinancialSt
         : combine(components.map(t => ({ ...t, cell: cell(t.id, p.key) })), "provisional_expense_subtotal_from_disjoint_lines")]));
       local.set(id, { id, label, aggregation: "subtotal", components, values, total: total(values, report.periods) });
     };
-    derive(CASH_COMPENSATION, "Cash", [{ id: "expenses.compensation", sign: 1 }, { id: contributor!.id, sign: -1 }]);
+    const cashParts = [{ id: "expenses.compensation", sign: 1 as const }, { id: contributor!.id, sign: -1 as const }];
+    if (data.id === "spark-expenses-2026.v5") cashParts.push({ id: "expenses.compensation.in_kind", sign: -1 });
+    derive(CASH_COMPENSATION, "Cash", cashParts);
     derive("dashboard.adjusted.compensation", "Compensation and benefits", [{ id: contributor!.id, sign: -1 }]);
     derive("dashboard.adjusted.incentives", "Prime token incentives", [{ id: "expenses.prime_token", sign: -1 }]);
     derive("dashboard.adjusted.liquidity", "Token liquidity and listing costs", [{ id: "expenses.liquidity", sign: -1 }]);
@@ -255,6 +258,8 @@ export function withPrimeExpenses(prime: Prime, year: number, input: FinancialSt
     if (adjusted && source.id === "expenses.compensation")
       layout.push({ id: "compensation.cash", label: "Cash", parent: rowId, depth: depth + 1, kind: null, metric_id: CASH_COMPENSATION },
         { id: "compensation.prime-tokens", label: "Prime tokens", parent: rowId, depth: depth + 1, kind: null, metric_id: contributor!.id });
+      if (adjusted && source.id === "expenses.compensation" && data.id === "spark-expenses-2026.v5")
+        layout.push({id:"compensation.in_kind", label:"In-kind compensation (wstETH)", parent:rowId, depth:depth+1, kind:null, metric_id:"expenses.compensation.in_kind"});
       // Staff-function amounts still feed calculations but are not display rows.
       if (prime === "spark" && depth >= 2) return;
       const children = data.lines.filter(l => l.parent === source.id);
