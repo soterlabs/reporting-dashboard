@@ -519,6 +519,9 @@ function validateOffchain(v: FinancialStatement, prime: Prime) {
 // their evidence, not a chain publication.
 // Spark lines the Sheet's decisions set: each cell cites its decision and the policy hash, not a chain source.
 const SPARK_POLICY_LINES: Record<string, {basis: string; decision: string; recognition?: string}> = {
+  "revaluation.funded_wallets": {basis: "D007_controlled_wallet_prices_and_disposals", decision: "accounting-reference:D-007"},
+  "rewards.base_morpho": {basis: "Base_ALM_claim_at_Binance_minute_close", decision: "accounting-reference:D-118", recognition: "receipt_in_kind"},
+  "investment.venue.pyusd_conversion": {basis: "D277_coin_value_less_cash", decision: "accounting-reference:D-277", recognition: "investment_return"},
   "funding.sky.duplicate_settlement_charge": {
     basis: "approved_D258_duplicate_charge_by_earning_month",
     decision: "accounting-reference:D-258",
@@ -714,6 +717,18 @@ export function validateStatement(
       metric(cell);
       requireValue((cell.status === "future") === (p.state === "future"));
       const policyLine = v.policy_version === sparkReviewPolicy ? SPARK_POLICY_LINES[l.id] : undefined;
+      // December close supplement: the evidence is pinned separately from the six original vaults.
+      if (prime === "spark" && v.policy_version === sparkReviewPolicy &&
+          ["2026-10", "2026-11"].includes(p.key) &&
+          cell.source_paths.includes("soterlabs/accounting-reference@3f86bfc54904774d03835e06ea25d8b52f607c40/Build/raw/savings_vaults.json") &&
+          ["funding.savings.venue.scope.usdc", "funding.savings.venue.scope.usdt", "funding.savings.venue.S58"].includes(l.id)) {
+        const eth = l.id === "funding.savings.venue.S58";
+        requireValue(cell.recognition === "accrual" && cell.status === "available" &&
+          cell.basis === (eth ? "outside_interest_at_closing_chainlink_price_D133" : "satellite_outside_depositor_accrual") &&
+          cell.quality === (eth ? "supported" : "estimate") && cell.source_paths.length === 2 &&
+          cell.source_paths.some(hash), "savings close evidence");
+        continue;
+      }
       if (policyLine) {
         if (metricAmount(cell) !== null) {
           requireValue(
