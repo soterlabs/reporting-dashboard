@@ -55,9 +55,17 @@ test("launch expenses and return credits feed expense/net-income totals once and
  assert.equal(byId(after,"expenses.launch_liquidity").values["2026-01"].status,"unavailable");
  assert.equal(byId(after,"expenses.total").values["2026-01"].status,"partial");
  assert.deepEqual(byId(after,"expenses.launch_liquidity").values["2026-12"],byId(api,"expenses.launch_liquidity").values["2026-12"]);
- assert.ok(statementLines("spark","individual",after).some(r=>r.id==="expenses.launch_liquidity"&&r.parent==="other-expenses"));
+ // As on the Sheet (L15c): launch liquidity is Token liquidity and listing costs › Cash, beside the SPK
+ // (Prime tokens), and Token liquidity holds both; it is no longer a row of its own.
+ const rows=statementLines("spark","individual",after);
+ assert.ok(rows.some(r=>r.id==="expenses.liquidity"&&r.metricId==="dashboard.token_liquidity"));
+ assert.ok(rows.some(r=>r.id==="liquidity.cash"&&r.parent==="expenses.liquidity"&&r.metricId==="expenses.launch_liquidity"));
+ assert.ok(rows.some(r=>r.id==="liquidity.prime-tokens"&&r.parent==="expenses.liquidity"&&r.metricId==="expenses.liquidity"));
+ assert.ok(!rows.some(r=>r.id==="expenses.launch_liquidity"));
+ assert.ok(new D(metricAmount(byId(after,"dashboard.token_liquidity").values["2026-10"])!).eq(
+   new D(metricAmount(byId(after,"expenses.launch_liquidity").values["2026-10"])!).plus(metricAmount(byId(after,"expenses.liquidity").values["2026-10"])!)));
  const csv=statementCsvRows("spark","individual",2026,"2026-10",calendar,after);
- assert.ok(csv.some(r=>r[2]===launch.label&&r.includes("-50")));
+ assert.ok(csv.some(r=>r[2]==="Cash"&&r.includes("-50")));
  assert.equal(after.report_hash,api.report_hash);
  assert.deepEqual(api,original);
 });

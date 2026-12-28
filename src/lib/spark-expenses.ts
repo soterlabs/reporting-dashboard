@@ -18,6 +18,9 @@ const ROOTS = ["expenses.operating", "expenses.incentives", "expenses.distributi
 // (L15c, with Spark's launch liquidity), custody (L15b), then the protocol licence (L15a).
 const INCENTIVES = "dashboard.incentives_expense";
 const CASH_COMPENSATION = "dashboard.compensation_cash";
+// The Sheet's Token liquidity and listing costs (L15c): Cash, the launch liquidity (L15c.1), and Prime
+// tokens, the SPK sent for liquidity (L15c.2).
+const TOKEN_LIQUIDITY = "dashboard.token_liquidity";
 const OTHER_ORDER = ["expenses.liquidity", "expenses.launch_liquidity", "expenses.custody", "expenses.licence"];
 const LABELS: Record<string, string> = { "expenses.distribution": "Distribution Rewards (DR) paid to partners", "expenses.total": "Total expenses" };
 const ROW_IDS: Record<string, string> = { "expenses.operating": "operating", "expenses.incentives": "incentives", "expenses.other": "other-expenses", "expenses.distribution": "distribution" };
@@ -226,6 +229,9 @@ export function withPrimeExpenses(prime: Prime, year: number, input: FinancialSt
     derive("dashboard.adjusted.compensation", "Compensation and benefits", [{ id: contributor!.id, sign: -1 }]);
     derive("dashboard.adjusted.incentives", "Prime token incentives", [{ id: "expenses.prime_token", sign: -1 }]);
     derive("dashboard.adjusted.liquidity", "Token liquidity and listing costs", [{ id: "expenses.liquidity", sign: -1 }]);
+    if (data.lines.some(l => l.id === "expenses.launch_liquidity" && l.parent === "expenses.other"))
+      derive(TOKEN_LIQUIDITY, "Token liquidity and listing costs",
+        [{ id: "expenses.launch_liquidity", sign: 1 }, { id: "expenses.liquidity", sign: 1 }]);
     derive("dashboard.adjusted.less", "Less: Prime token expenses",
       ["compensation", "incentives", "liquidity"].map(k => ({ id: `dashboard.adjusted.${k}`, sign: 1 as const })));
     derive("dashboard.adjusted.expenses", "Adjusted expenses", [{ id: "expenses.total", sign: 1 }, { id: "dashboard.adjusted.less", sign: 1 }]);
@@ -252,9 +258,15 @@ export function withPrimeExpenses(prime: Prime, year: number, input: FinancialSt
   if (version >= 2) {
     const line = (id: string) => data.lines.find(l => l.id === id)!;
     const rank = (id: string) => OTHER_ORDER.includes(id) ? OTHER_ORDER.indexOf(id) : OTHER_ORDER.length;
+    const split = local.has(TOKEN_LIQUIDITY);
     function append(source: SourceLine, depth: number, parentId: string | null) {
+      if (split && source.id === "expenses.launch_liquidity") return; // shown as Token liquidity › Cash
       const rowId = ROW_IDS[source.id] ?? source.id;
-      layout.push({ id: rowId, label: source.label, parent: parentId, depth, kind: null, metric_id: source.id === "expenses.incentives" ? INCENTIVES : source.id });
+      const metric = source.id === "expenses.incentives" ? INCENTIVES : split && source.id === "expenses.liquidity" ? TOKEN_LIQUIDITY : source.id;
+      layout.push({ id: rowId, label: source.label, parent: parentId, depth, kind: null, metric_id: metric });
+      if (split && source.id === "expenses.liquidity")
+        layout.push({ id: "liquidity.cash", label: "Cash", parent: rowId, depth: depth + 1, kind: null, metric_id: "expenses.launch_liquidity" },
+          { id: "liquidity.prime-tokens", label: "Prime tokens", parent: rowId, depth: depth + 1, kind: null, metric_id: "expenses.liquidity" });
     if (adjusted && source.id === "expenses.compensation")
       layout.push({ id: "compensation.cash", label: "Cash", parent: rowId, depth: depth + 1, kind: null, metric_id: CASH_COMPENSATION },
         { id: "compensation.prime-tokens", label: "Prime tokens", parent: rowId, depth: depth + 1, kind: null, metric_id: contributor!.id });
